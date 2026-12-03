@@ -1,14 +1,12 @@
-# Protocol 29 live read-only verification, separate from the immutable
-# Protocol 28 schedule in live-evidence.yml. Every matrix leg must execute at
-# least one fixture check and match every Protocol 29 RPC fixture; zero checks
-# and mismatches fail the leg. Artifacts are uploaded even when capture fails.
+# Manual historical Protocol 29 live read-only diagnostic (issue #687).
+# Testnet and Futurenet have upgraded to Protocol 30, so this workflow is no
+# longer run on a recurring schedule; maintainers can still invoke it via
+# workflow_dispatch to inspect historical Protocol 29 behavior. Every matrix leg
+# executes at least one fixture check and records artifacts even on mismatch.
 
 name: protocol29-live-evidence
 
 on:
-  schedule:
-    # Separate weekly slot from the existing Protocol 28 capture workflow.
-    - cron: "42 7 * * 1"
   workflow_dispatch:
 
 permissions:
