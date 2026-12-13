@@ -1,0 +1,1 @@
+- Reject `validate.VAGUE_CATEGORIES` in `validate_category_rule` and enforce the signed 64-bit upper bound (`2**63 - 1`) on `--protocol` in `tools/scaffold/new_fixture.py` (#831).

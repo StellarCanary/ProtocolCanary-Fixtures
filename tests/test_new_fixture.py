@@ -620,6 +620,27 @@ class IdAndCategoryValidationTests(unittest.TestCase):
         self.assertIn("outside", err)
         self.assertEqual(list(outside.iterdir()), [], "nothing may be written outside the pack")
 
+    def test_rejects_vague_categories_and_protocol_above_int64_max(self) -> None:
+        for vague in ("misc", "OTHER", " Test ", "general"):
+            with self.subTest(category=vague):
+                code, _out, err = self.run_tool("rpc", "p28-rpc-vague", vague)
+                self.assertEqual(code, 1)
+                self.assertIn("vague", err)
+
+        stderr = io.StringIO()
+        with contextlib.redirect_stderr(stderr):
+            code = new_fixture.main(
+                [
+                    "--surface", "rpc",
+                    "--protocol", str(2**63),
+                    "--id", "p28-rpc-max",
+                    "--category", "ledger",
+                    "--output-dir", str(self.out),
+                ]
+            )
+        self.assertEqual(code, 1)
+        self.assertIn("protocol", stderr.getvalue())
+
 
 if __name__ == "__main__":
     unittest.main()

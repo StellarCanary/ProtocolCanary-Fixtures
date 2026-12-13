@@ -46,6 +46,8 @@ def validate_category_rule(category: str) -> str | None:
             return "category must not contain control characters"
         if char in _CATEGORY_FORBIDDEN:
             return f"category must not contain {char!r}"
+    if category.strip().lower() in validate.VAGUE_CATEGORIES:
+        return f"category {category!r} is too vague; use a specific CAP/topic slug"
     return None
 
 
@@ -204,6 +206,12 @@ def main(argv: list[str]) -> int:
 
     if args.protocol < 1:
         print(f"error: protocol must be a positive integer, got {args.protocol}", file=sys.stderr)
+        return 1
+    if args.protocol > 2**63 - 1:
+        print(
+            f"error: protocol must be <= {2**63 - 1} (64-bit signed integer), got {args.protocol}",
+            file=sys.stderr,
+        )
         return 1
 
     id_err = validate_id_rule(args.id)
