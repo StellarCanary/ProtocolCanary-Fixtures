@@ -292,6 +292,17 @@ def _case_symlink(directory: Path) -> Path:
     return _with_entries(directory, "symlink-entry.tar.gz", entries)
 
 
+def _case_symlink_escape(directory: Path) -> Path:
+    entries = base_entries()
+    entries.append(
+        (
+            tar_info("xdr/escape-link.toml", typeflag=tarfile.SYMTYPE, linkname="../../etc/passwd"),
+            None,
+        )
+    )
+    return _with_entries(directory, "symlink-escape.tar.gz", entries)
+
+
 def _case_hardlink(directory: Path) -> Path:
     entries = base_entries()
     entries.append(
@@ -301,6 +312,17 @@ def _case_hardlink(directory: Path) -> Path:
         )
     )
     return _with_entries(directory, "hard-link-entry.tar.gz", entries)
+
+
+def _case_hardlink_entry(directory: Path) -> Path:
+    entries = base_entries()
+    entries.append(
+        (
+            tar_info("xdr/hardlink-entry.toml", typeflag=tarfile.LNKTYPE, linkname="registry.json"),
+            None,
+        )
+    )
+    return _with_entries(directory, "hardlink-entry.tar.gz", entries)
 
 
 def _case_setuid(directory: Path) -> Path:
@@ -325,6 +347,13 @@ def _case_duplicate_path(directory: Path) -> Path:
     entries = base_entries()
     entries.append((tar_info("registry.json", 5), b"extra"))
     return _with_entries(directory, "duplicate-path.tar.gz", entries)
+
+
+def _case_duplicate_member(directory: Path) -> Path:
+    entries = base_entries()
+    first_toml = next(info.name for info, _ in entries if info.name.endswith(".toml"))
+    entries.append((tar_info(first_toml, 5), b"extra"))
+    return _with_entries(directory, "duplicate-member.tar.gz", entries)
 
 
 def _case_case_fold_duplicate(directory: Path) -> Path:
@@ -571,12 +600,30 @@ CASES: tuple[HostileCase, ...] = (
         note="only regular files and directories are allowed.",
     ),
     HostileCase(
+        name="symlink-escape",
+        description="a symbolic link whose relative target escapes the archive root",
+        clauses=("CF-06 section 6",),
+        classification=REJECTED,
+        exit_code=EXIT_INVALID,
+        build=_case_symlink_escape,
+        note="only regular files and directories are allowed.",
+    ),
+    HostileCase(
         name="hard-link-entry",
         description="a hard link to another member",
         clauses=("CF-06 section 6",),
         classification=REJECTED,
         exit_code=EXIT_INVALID,
         build=_case_hardlink,
+        note="only regular files and directories are allowed.",
+    ),
+    HostileCase(
+        name="hardlink-entry",
+        description="a hard link entry targeting an existing archive member",
+        clauses=("CF-06 section 6",),
+        classification=REJECTED,
+        exit_code=EXIT_INVALID,
+        build=_case_hardlink_entry,
         note="only regular files and directories are allowed.",
     ),
     HostileCase(
@@ -614,6 +661,15 @@ CASES: tuple[HostileCase, ...] = (
         exit_code=EXIT_INVALID,
         build=_case_duplicate_path,
         note="a repeated path is refused.",
+    ),
+    HostileCase(
+        name="duplicate-member",
+        description="a duplicate fixture member path inside the pack",
+        clauses=("CF-06 section 6",),
+        classification=REJECTED,
+        exit_code=EXIT_INVALID,
+        build=_case_duplicate_member,
+        note="a repeated member path is refused.",
     ),
     HostileCase(
         name="case-fold-duplicate",
@@ -773,6 +829,9 @@ REQUIRED_SHAPES = (
     "invalid-utf8-name",
     "pax-path-override",
     "fifo-entry",
+    "symlink-escape",
+    "hardlink-entry",
+    "duplicate-member",
     "truncated",
     "concatenated-gzip",
     "gnu-long-name",

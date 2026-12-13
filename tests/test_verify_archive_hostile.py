@@ -201,6 +201,16 @@ class HostileArchiveCorpusTests(unittest.TestCase):
                     f"{result.stdout}{result.stderr}",
                 )
 
+    def test_symlink_escape_hardlink_and_duplicate_member_exit_invalid(self) -> None:
+        """Symlink escape, hardlink entry, and duplicate member cases fail with exit code 1."""
+        cases_by_name = {case.name: case for case in corpus.CASES}
+        for name in ("symlink-escape", "hardlink-entry", "duplicate-member"):
+            with self.subTest(case=name):
+                case = cases_by_name[name]
+                archive = self._build(case)
+                result = self._run(archive)
+                self.assertEqual(result.returncode, corpus.EXIT_INVALID, result.stderr)
+
 
 class CorpusDocumentationTests(unittest.TestCase):
     """The corpus documents itself: clauses, classifications and coverage."""
