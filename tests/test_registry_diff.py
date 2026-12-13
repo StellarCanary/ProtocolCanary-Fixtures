@@ -508,6 +508,24 @@ class OutputFormatTests(unittest.TestCase):
             code = diff.main(list(args))
         return code, out.getvalue(), err.getvalue()
 
+    def test_cli_output_is_utf8_lf_even_with_translating_stdout(self) -> None:
+        for output_format in ("text", "json", "markdown"):
+            with self.subTest(output_format=output_format):
+                args = (str(self.old_path), str(self.new_path), "--format", output_format)
+                expected_code, expected, _ = self.run_tool(*args)
+                self.assertEqual(expected_code, 0)
+                for encoding in ("utf-8", "ascii"):
+                    with self.subTest(encoding=encoding):
+                        raw = io.BytesIO()
+                        # Exercise the CRLF conversion and a non-UTF-8 locale.
+                        with io.TextIOWrapper(raw, encoding=encoding, newline="\r\n") as out:
+                            with contextlib.redirect_stdout(out):
+                                code = diff.main(list(args))
+                            out.flush()
+                            actual = raw.getvalue()
+                        self.assertEqual(code, 0)
+                        self.assertEqual(actual, expected.encode("utf-8"))
+
     def test_the_text_format_lists_every_change_under_its_heading(self) -> None:
         code, out, err = self.run_tool(str(self.old_path), str(self.new_path))
         self.assertEqual(code, 0, err)

@@ -1,0 +1,1 @@
+- Emit registry diffs as UTF-8 with LF line endings on Windows and other platforms.
