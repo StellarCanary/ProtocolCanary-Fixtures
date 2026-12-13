@@ -279,6 +279,21 @@ class OfferOperationCodecTests(unittest.TestCase):
                         with self.assertRaisesRegex(xdr_codec.XdrCodecError, "int64 range"):
                             encode_operation(bad)
 
+    def test_non_exact_int_values_are_rejected_on_offer_encode(self) -> None:
+        for name in ENVELOPE_ORACLES:
+            expected = EXPECTED[name]
+            payload = expected.body.operation
+            fields = ["buy_amount" if hasattr(payload, "buy_amount") else "amount"]
+            if hasattr(payload, "offer_id"):
+                fields.append("offer_id")
+            for field in fields:
+                for value in (False, True, 1.5, None):
+                    with self.subTest(operation=name, field=field, type=type(value).__name__):
+                        bad_payload = replace(payload, **{field: value})
+                        bad = replace(expected, body=replace(expected.body, operation=bad_payload))
+                        with self.assertRaisesRegex(xdr_codec.XdrCodecError, "int64 integer"):
+                            encode_operation(bad)
+
 
 if __name__ == "__main__":
     unittest.main()

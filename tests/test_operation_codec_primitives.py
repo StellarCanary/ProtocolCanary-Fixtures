@@ -182,6 +182,62 @@ class PrimitiveOperationCodecTests(unittest.TestCase):
         with self.assertRaisesRegex(xdr_codec.XdrCodecError, "InflationOp required"):
             encode_operation(wrong_model)
 
+    def test_non_exact_int_and_create_account_int64_overflow_are_rejected_on_encode(self) -> None:
+        destination = xdr_codec.PublicKey(
+            key_type=xdr_codec.PUBLIC_KEY_TYPE_ED25519, ed25519=b"\x11" * 32
+        )
+        for value in (-(1 << 63) - 1, 1 << 63):
+            with self.subTest(op="CreateAccountOp", overflow=value):
+                bad_create = xdr_codec.Operation(
+                    source_account=None,
+                    body=xdr_codec.OperationBody(
+                        op_type=operation_xdr.OPERATION_TYPE_CREATE_ACCOUNT,
+                        operation=operation_xdr.CreateAccountOp(
+                            destination=destination, starting_balance=value
+                        ),
+                    ),
+                )
+                with self.assertRaisesRegex(xdr_codec.XdrCodecError, "int64 range"):
+                    encode_operation(bad_create)
+
+        for value in (False, True, 1.5, None):
+            with self.subTest(op="CreateAccountOp", type=type(value).__name__):
+                bad_create = xdr_codec.Operation(
+                    source_account=None,
+                    body=xdr_codec.OperationBody(
+                        op_type=operation_xdr.OPERATION_TYPE_CREATE_ACCOUNT,
+                        operation=operation_xdr.CreateAccountOp(
+                            destination=destination, starting_balance=value
+                        ),
+                    ),
+                )
+                with self.assertRaisesRegex(xdr_codec.XdrCodecError, "int64 integer"):
+                    encode_operation(bad_create)
+
+            with self.subTest(op="BumpSequenceOp", type=type(value).__name__):
+                bad_bump = xdr_codec.Operation(
+                    source_account=None,
+                    body=xdr_codec.OperationBody(
+                        op_type=operation_xdr.OPERATION_TYPE_BUMP_SEQUENCE,
+                        operation=operation_xdr.BumpSequenceOp(bump_to=value),
+                    ),
+                )
+                with self.assertRaisesRegex(xdr_codec.XdrCodecError, "int64 integer"):
+                    encode_operation(bad_bump)
+
+            with self.subTest(op="ExtendFootprintTTLOp", type=type(value).__name__):
+                bad_ttl = xdr_codec.Operation(
+                    source_account=None,
+                    body=xdr_codec.OperationBody(
+                        op_type=operation_xdr.OPERATION_TYPE_EXTEND_FOOTPRINT_TTL,
+                        operation=operation_xdr.ExtendFootprintTTLOp(
+                            extension_type=0, extend_to=value
+                        ),
+                    ),
+                )
+                with self.assertRaisesRegex(xdr_codec.XdrCodecError, "uint32 integer"):
+                    encode_operation(bad_ttl)
+
 
 if __name__ == "__main__":
     unittest.main()

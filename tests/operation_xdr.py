@@ -399,6 +399,8 @@ def _require_payload(operation_type: int, payload: Any, expected_type: type) -> 
 
 
 def _write_int64(writer: Any, value: int, field_name: str) -> None:
+    if type(value) is not int:
+        raise OperationCodecError(f"{field_name} must be a signed int64 integer")
     if not _INT64_MIN <= value <= _INT64_MAX:
         raise OperationCodecError(f"{field_name} is outside the XDR int64 range")
     writer.write_int64(value)
@@ -412,6 +414,8 @@ def _write_price(writer: Any, price: price_xdr.Price) -> None:
 
 
 def _write_uint32(writer: Any, value: int, field_name: str) -> None:
+    if type(value) is not int:
+        raise OperationCodecError(f"{field_name} must be an unsigned uint32 integer")
     if not 0 <= value <= _UINT32_MAX:
         raise OperationCodecError(f"{field_name} is outside the XDR uint32 range")
     writer.write_uint32(value)
