@@ -250,6 +250,22 @@ class MinimalFixtureSchemaTests(unittest.TestCase):
         self.assertTrue(problems)
         self.assertTrue(any("unknown property 'surprise'" in problem for problem in problems))
 
+    def test_rpc_assert_conditionals_require_value_and_expected_type(self) -> None:
+        schema = load_fixture_schema()
+        rpc_block = next(
+            block
+            for block in schema["allOf"]
+            if block.get("if", {}).get("properties", {}).get("surface", {}).get("const") == "rpc"
+        )
+        assert_all_of = rpc_block["then"]["properties"]["assert"]["items"]["allOf"]
+        conditionals = {
+            entry["if"]["properties"]["kind"]["const"]: entry["then"]
+            for entry in assert_all_of
+            if "const" in entry.get("if", {}).get("properties", {}).get("kind", {})
+        }
+        self.assertEqual(conditionals["field-equals"], {"required": ["value"]})
+        self.assertEqual(conditionals["field-type"], {"required": ["expected_type"]})
+
 
 class SchemaValidationTests(unittest.TestCase):
     def test_validates_passing_run(self) -> None:

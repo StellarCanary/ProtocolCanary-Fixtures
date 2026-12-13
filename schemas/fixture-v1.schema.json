@@ -254,6 +254,14 @@
               },
               "allOf": [
                 {
+                  "if": { "properties": { "kind": { "const": "field-equals" } } },
+                  "then": { "required": ["value"] }
+                },
+                {
+                  "if": { "properties": { "kind": { "const": "field-type" } } },
+                  "then": { "required": ["expected_type"] }
+                },
+                {
                   "if": { "properties": { "kind": { "const": "field-number-range" } } },
                   "then": {
                     "anyOf": [

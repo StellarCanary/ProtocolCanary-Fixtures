@@ -1,0 +1,1 @@
+- Require `value` when `kind == "field-equals"` and `expected_type` when `kind == "field-type"` in `schemas/fixture-v1.schema.json`.
