@@ -86,10 +86,23 @@ class FreshnessBoundaryTests(unittest.TestCase):
                 self.assertEqual(result.age_days, 0)
                 self.assertEqual(result.status, "fresh")
 
-    def test_future_timestamps_are_rejected_with_clear_diagnostics(self) -> None:
+    def test_allowed_future_skew_is_fresh_even_across_midnight(self) -> None:
+        now = MOCK_NOW.replace(hour=23, minute=59)
+        for delta in (timedelta(microseconds=1), timedelta(seconds=1), timedelta(minutes=5)):
+            instant = now + delta
+            with self.subTest(delta=delta):
+                result = freshness.calculate_record_freshness(
+                    Path("skew.json"),
+                    {"checkedAt": instant.strftime("%Y-%m-%dT%H:%M:%S.%fZ")},
+                    now=now,
+                )
+                self.assertEqual(result.checked_at, instant)
+                self.assertEqual(result.age_days, 0)
+                self.assertEqual(result.status, "fresh")
+
+    def test_future_timestamps_beyond_skew_are_rejected_with_clear_diagnostics(self) -> None:
         for delta in (
-            timedelta(microseconds=1),
-            timedelta(seconds=1),
+            timedelta(minutes=5, microseconds=1),
             timedelta(minutes=5, seconds=1),
             timedelta(days=365),
         ):
@@ -173,8 +186,25 @@ class MockedClockCliAndScanTests(unittest.TestCase):
             self.assertEqual(code, 0)
             self.assertIn("Fresh: 1 | Aging: 1 | Stale: 0 | Errors: 0", stdout.getvalue())
 
+    def test_missing_paths_fail_even_with_a_valid_record(self) -> None:
+        valid = self._write_record("valid.json", "f-valid", "2026-10-22T12:05:00Z")
+        missing = self.root / "missing.json"
+        missing_dir = self.root / "missing-dir"
+        for paths in ([missing], [valid, missing, missing_dir]):
+            with self.subTest(paths=paths), patch.object(freshness, "datetime", _mock_datetime_class(MOCK_NOW)):
+                stdout = io.StringIO()
+                stderr = io.StringIO()
+                with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+                    code = freshness.main([str(p) for p in paths])
+                self.assertEqual(code, 1)
+                self.assertIn(str(missing), stderr.getvalue())
+                if valid in paths:
+                    self.assertIn(str(missing_dir), stderr.getvalue())
+                    self.assertIn("f-valid", stdout.getvalue())
+                    self.assertIn("Errors: 2", stdout.getvalue())
+
     def test_mocked_clock_reports_future_record_in_main_with_exit_code_one(self) -> None:
-        self._write_record("future.json", "f-future", "2026-10-22T12:00:01Z")
+        self._write_record("future.json", "f-future", "2026-10-22T12:05:01Z")
 
         with patch.object(freshness, "datetime", _mock_datetime_class(MOCK_NOW)):
             stdout = io.StringIO()

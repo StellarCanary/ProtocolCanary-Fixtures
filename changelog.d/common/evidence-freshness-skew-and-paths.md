@@ -1,0 +1,1 @@
+- Allow the same five minutes of clock skew as the validator in `freshness.py` and exit nonzero for missing input paths.

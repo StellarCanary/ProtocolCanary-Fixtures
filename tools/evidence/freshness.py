@@ -8,7 +8,7 @@ Classifies records as:
   - aging (30-90d)
   - stale (>90d)
 
-Fails with exit code 1 when --strict is passed and stale records exist.
+Missing inputs and invalid records exit 1. With --strict, stale records also exit 1.
 """
 from __future__ import annotations
 
@@ -22,6 +22,10 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+from tools.validate import validate  # noqa: E402
 
 ISO_INSTANT_RE = re.compile(
     r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$"
@@ -29,7 +33,7 @@ ISO_INSTANT_RE = re.compile(
 
 
 class FreshnessFormatError(Exception):
-    """Raised when checkedAt timestamp is unparseable or in the future."""
+    """Raised when checkedAt timestamp is unparseable or exceeds the allowed clock skew."""
 
 
 @dataclass(frozen=True)
@@ -43,14 +47,14 @@ class RecordFreshness:
 
 
 def parse_checked_at(value: object, now: datetime | None = None) -> datetime:
-    """Parse a checkedAt RFC 3339 UTC instant and reject future values.
+    """Parse a checkedAt RFC 3339 UTC instant with the validator's clock-skew tolerance.
 
     Fractional seconds beyond microsecond resolution are truncated downwards,
     matching the fixture validator's ``_parse_instant`` policy, so a valid
     timestamp with any number of fractional digits parses consistently in both
     tools. Raises :class:`FreshnessFormatError` when the value is not an
-    RFC 3339 UTC instant ending in ``Z`` or is later than ``now`` (which
-    defaults to the current UTC instant).
+    RFC 3339 UTC instant ending in ``Z`` or is more than ``CLOCK_SKEW_TOLERANCE``
+    ahead of ``now`` (which defaults to the current UTC instant).
     """
     if not isinstance(value, str) or not ISO_INSTANT_RE.fullmatch(value):
         raise FreshnessFormatError(
@@ -78,9 +82,10 @@ def parse_checked_at(value: object, now: datetime | None = None) -> datetime:
     if now is None:
         now = datetime.now(UTC)
 
-    if dt > now:
+    if dt - now > validate.CLOCK_SKEW_TOLERANCE:
         raise FreshnessFormatError(
-            f"future timestamp: checkedAt {value!r} is after current instant {now.strftime('%Y-%m-%dT%H:%M:%SZ')}"
+            f"future timestamp: checkedAt {value!r} exceeds the allowed clock skew "
+            f"of {validate.CLOCK_SKEW_TOLERANCE_MINUTES} minutes"
         )
 
     return dt
@@ -111,7 +116,7 @@ def calculate_record_freshness(
     # Calculate days since check date against current UTC date
     age_days = (now.date() - checked_at.date()).days
 
-    # Clamp lower bound to 0 in case same-day clock differences arise
+    # Allowed clock skew can cross midnight UTC.
     if age_days < 0:
         age_days = 0
 
@@ -141,15 +146,18 @@ def find_record_files(paths: Sequence[Path]) -> list[Path]:
 def scan_freshness(
     paths: Sequence[Path], now: datetime | None = None
 ) -> tuple[list[RecordFreshness], list[tuple[Path, str]]]:
-    """Scan evidence records and return classified records and format errors."""
+    """Scan evidence records and return classified records and input errors."""
     if now is None:
         now = datetime.now(UTC)
 
     results: list[RecordFreshness] = []
     errors: list[tuple[Path, str]] = []
 
-    files = find_record_files(paths)
-    for file_path in files:
+    for path in paths:
+        if not path.exists():
+            errors.append((path, "path does not exist"))
+
+    for file_path in find_record_files(paths):
         try:
             content = json.loads(file_path.read_text(encoding="utf-8"))
         except Exception as exc:
