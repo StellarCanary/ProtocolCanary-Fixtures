@@ -1,0 +1,1 @@
+- Add `"duration"` and `"timepoint"` to the integer `value` type constraint in `schemas/fixture-v1.schema.json`.

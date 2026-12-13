@@ -250,6 +250,24 @@ class MinimalFixtureSchemaTests(unittest.TestCase):
         self.assertTrue(problems)
         self.assertTrue(any("unknown property 'surprise'" in problem for problem in problems))
 
+    def test_soroban_integer_type_constraint_includes_duration_and_timepoint(self) -> None:
+        schema = load_fixture_schema()
+        soroban_block = next(
+            block
+            for block in schema["allOf"]
+            if block.get("if", {}).get("properties", {}).get("surface", {}).get("const")
+            == "soroban"
+        )
+        args_all_of = soroban_block["then"]["properties"]["args"]["items"]["allOf"]
+        integer_rule = next(
+            entry
+            for entry in args_all_of
+            if entry.get("then", {}).get("properties", {}).get("value", {}).get("type")
+            == "integer"
+        )
+        kinds = set(integer_rule["if"]["properties"]["kind"]["enum"])
+        self.assertEqual(kinds, {"u32", "i32", "u64", "i64", "duration", "timepoint"})
+
 
 class SchemaValidationTests(unittest.TestCase):
     def test_validates_passing_run(self) -> None:

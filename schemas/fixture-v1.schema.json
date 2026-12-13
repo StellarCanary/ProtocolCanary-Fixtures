@@ -340,7 +340,7 @@
                 {
                   "if": {
                     "properties": {
-                      "kind": { "enum": ["u32", "i32", "u64", "i64"] }
+                      "kind": { "enum": ["u32", "i32", "u64", "i64", "duration", "timepoint"] }
                     },
                     "required": ["kind"]
                   },
