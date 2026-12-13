@@ -20,6 +20,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
+from tools.common.atomic_write import write_bytes_atomic
 from tools.validate import validate
 
 # Anchored, and always used with ``fullmatch``: ``fullmatch`` rejects a trailing
@@ -264,12 +265,13 @@ def main(argv: list[str]) -> int:
         # opening, preserving the no-overwrite and no-outside-write contract.
         if target_file.is_symlink():
             raise FileExistsError(target_file)
-        handle = target_file.open(
-            "w" if args.force else "x", encoding="utf-8", newline="\n"
-        )
-        created_file = True
-        with handle:
-            handle.write(content)
+        if args.force:
+            write_bytes_atomic(target_file, content.encode("utf-8"))
+        else:
+            handle = target_file.open("x", encoding="utf-8", newline="\n")
+            created_file = True
+            with handle:
+                handle.write(content)
     except FileExistsError:
         for directory in reversed(created_dirs):
             try:

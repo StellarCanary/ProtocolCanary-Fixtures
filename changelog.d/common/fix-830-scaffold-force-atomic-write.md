@@ -1,0 +1,1 @@
+- Use `tools.common.atomic_write.write_bytes_atomic` when `--force` overwrites an existing fixture in `tools/scaffold/new_fixture.py` (#830).

@@ -9,6 +9,7 @@ import tempfile
 import tomllib
 import unittest
 from pathlib import Path
+from unittest import mock
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(REPO_ROOT) not in sys.path:
@@ -288,6 +289,36 @@ class OverwriteGuardTests(unittest.TestCase):
         self.assertIn("symlink", err)
         self.assertTrue(link.is_symlink())
         self.assertFalse(link_target.exists())
+
+    def test_force_flag_uses_write_bytes_atomic_and_preserves_existing_on_error(self) -> None:
+        target = self.temp_dir / "protocol-28" / "rpc" / "p28-rpc-atomic.toml"
+        target.parent.mkdir(parents=True)
+        original = b'id = "original-content"\n'
+        target.write_bytes(original)
+
+        called: list[tuple[Path, bytes]] = []
+        real_atomic = new_fixture.write_bytes_atomic
+
+        def spy_atomic(path: Path, data: bytes) -> None:
+            called.append((Path(path), data))
+            real_atomic(path, data)
+
+        with mock.patch.object(new_fixture, "write_bytes_atomic", side_effect=spy_atomic):
+            exit_code, _out, err = self.run_tool("rpc", "p28-rpc-atomic", "--force")
+
+        self.assertEqual(exit_code, 0, err)
+        self.assertEqual(len(called), 1)
+        self.assertEqual(called[0][0], target)
+
+        target.write_bytes(original)
+        with mock.patch.object(
+            new_fixture, "write_bytes_atomic", side_effect=OSError("disk full")
+        ):
+            exit_code, _out, err = self.run_tool("rpc", "p28-rpc-atomic", "--force")
+
+        self.assertEqual(exit_code, 1)
+        self.assertIn("disk full", err)
+        self.assertEqual(target.read_bytes(), original)
 
 
 def parse_skeleton(text: str) -> dict[str, dict[str, str]]:
