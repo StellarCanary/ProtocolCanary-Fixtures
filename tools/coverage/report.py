@@ -338,9 +338,19 @@ def build_report(pack_dirs: list[Path], *, validator: object | None = None) -> d
         # a path with any error is invalid, no matter which check fired.
         validation = v.validate_directory(pack_dir)
         rejected = {entry.path for entry in validation.error_entries}
+        fixture_paths = list(v.find_fixture_files(pack_dir))
+        fixture_path_set = set(fixture_paths)
+        non_fixture_errors = [
+            entry for entry in validation.error_entries if entry.path not in fixture_path_set
+        ]
+        if non_fixture_errors:
+            messages = "; ".join(
+                str(getattr(entry, "message", entry)) for entry in non_fixture_errors
+            )
+            raise CoverageError(f"{pack_dir}: directory-level validation error: {messages}")
 
         pack_files = pack_valid = pack_invalid = 0
-        for path in v.find_fixture_files(pack_dir):
+        for path in fixture_paths:
             pack_files += 1
             total_files += 1
             fixture = v.load_fixture(path, v.Report())

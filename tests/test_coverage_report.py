@@ -1385,5 +1385,42 @@ class UnmappedCapabilitiesTextTests(unittest.TestCase):
         )
 
 
+class DirectoryLevelValidationErrorTests(unittest.TestCase):
+    def test_build_report_raises_on_directory_level_validation_error(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            pack = build_example_pack(tmp_path)
+
+            class DirectoryErrorValidator:
+                SURFACES = validate.SURFACES
+                XDR_TYPES = validate.XDR_TYPES
+                XDR_KINDS = validate.XDR_KINDS
+                RPC_METHODS = validate.RPC_METHODS
+                RPC_ASSERT_KINDS = validate.RPC_ASSERT_KINDS
+                RPC_ASSERT_TYPES = validate.RPC_ASSERT_TYPES
+                SOROBAN_EXPECT_KINDS = validate.SOROBAN_EXPECT_KINDS
+                CAPABILITIES = validate.CAPABILITIES
+                Report = validate.Report
+
+                @staticmethod
+                def find_fixture_files(root: Path):
+                    return validate.find_fixture_files(root)
+
+                @staticmethod
+                def load_fixture(path: Path, report):
+                    return validate.load_fixture(path, report)
+
+                @staticmethod
+                def validate_directory(root: Path):
+                    rep = validate.Report()
+                    rep.error(root, f"{root} has 9999 pack files, over the file limit")
+                    return rep
+
+            with self.assertRaisesRegex(
+                coverage_report.CoverageError, "over the file limit"
+            ):
+                coverage_report.build_report([pack], validator=DirectoryErrorValidator())
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1,0 +1,1 @@
+- Raise `CoverageError` in `build_report` (`tools/coverage/report.py`) when `validate_directory` emits directory-level or non-fixture `error_entries` (#825).
