@@ -370,6 +370,12 @@ class CliContractTests(unittest.TestCase):
         p_extra = self.run_tool(tool, "extra_arg")
         self.assertEqual(p_extra.returncode, 2)
 
+        # docs/tools.md must not still list --help as an observed
+        # inconsistency of this tool (issue #763).
+        docs_text = (REPO_ROOT / "docs" / "tools.md").read_text(encoding="utf-8")
+        observed = docs_text[docs_text.index("## Observed Inconsistencies"):]
+        self.assertNotIn("schema_sync.py --help", observed)
+
 
 if __name__ == "__main__":
     unittest.main()

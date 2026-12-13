@@ -485,9 +485,7 @@ The following behaviors are recorded as observations of current implementations,
 
 1. **Legacy `tools/badge/badge.py` cannot update the current root README**:
    The script uses `argparse`, but the current root `README.md` has no fixture-badge marker pair. A valid write or `--check` invocation therefore exits 1 before writing. `--help` exits 0 and unknown arguments exit 2. This legacy utility is not part of fixture contribution or CI workflows.
-2. **`tools/validate/schema_sync.py --help`**:
-   `schema_sync.py` does not parse `--help`. If any arguments are provided (`if argv:`), it immediately prints a one-line usage to stderr and exits with status 2.
-3. **Nonexistent input path exit codes**:
+2. **Nonexistent input path exit codes**:
    When passed a nonexistent path argument, the tools diverge in exit codes:
    - `tools/validate/validate.py`: exits `1` (treated as validation failure).
    - `tools/registry/generate.py`: exits `1` (treated as pack load failure).
