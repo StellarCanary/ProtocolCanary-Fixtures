@@ -202,6 +202,66 @@ class TestCatalogueGenerator(unittest.TestCase):
         self.assertEqual(protocols, sorted(set(protocols)))
         self.assertEqual(protocols, list(range(protocols[0], protocols[0] + len(protocols))))
 
+    def test_main_derives_default_link_prefix_from_registry_protocol(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = Path(tmpdir)
+            reg_29 = tmp / "reg29.json"
+            reg_29.write_text(
+                json.dumps(
+                    {
+                        "registryVersion": 1,
+                        "protocol": 29,
+                        "fixtures": [
+                            {
+                                "id": "p29-rpc-check",
+                                "surface": "rpc",
+                                "category": "ledger",
+                                "description": "Check protocol 29",
+                                "path": "rpc/p29-rpc-check.toml",
+                            }
+                        ],
+                    }
+                ),
+                encoding="utf-8",
+            )
+            out_29 = tmp / "out29.html"
+            code = generate_html.main(["--registry", str(reg_29), "-o", str(out_29)])
+            self.assertEqual(code, 0)
+            self.assertIn("../protocol-29/rpc/p29-rpc-check.toml", out_29.read_text(encoding="utf-8"))
+
+            # Explicit --link-prefix overrides derived default
+            out_custom = tmp / "out_custom.html"
+            code = generate_html.main(
+                ["--registry", str(reg_29), "-o", str(out_custom), "--link-prefix", "/custom/"]
+            )
+            self.assertEqual(code, 0)
+            self.assertIn("/custom/rpc/p29-rpc-check.toml", out_custom.read_text(encoding="utf-8"))
+
+            # Missing or non-int protocol falls back to ../protocol-28/
+            reg_bad = tmp / "reg_bad.json"
+            reg_bad.write_text(
+                json.dumps(
+                    {
+                        "registryVersion": 1,
+                        "protocol": "not-an-int",
+                        "fixtures": [
+                            {
+                                "id": "p28-rpc-fallback",
+                                "surface": "rpc",
+                                "category": "ledger",
+                                "description": "Fallback check",
+                                "path": "rpc/p28-rpc-fallback.toml",
+                            }
+                        ],
+                    }
+                ),
+                encoding="utf-8",
+            )
+            out_bad = tmp / "out_bad.html"
+            code = generate_html.main(["--registry", str(reg_bad), "-o", str(out_bad)])
+            self.assertEqual(code, 0)
+            self.assertIn("../protocol-28/rpc/p28-rpc-fallback.toml", out_bad.read_text(encoding="utf-8"))
+
 
 if __name__ == "__main__":
     unittest.main()

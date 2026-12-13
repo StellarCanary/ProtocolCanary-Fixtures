@@ -1,0 +1,1 @@
+- Derive default `--link-prefix` from the loaded registry's `protocol` field in `tools/catalogue/generate_html.py`, falling back to `../protocol-28/` only when absent or non-integer (#829).

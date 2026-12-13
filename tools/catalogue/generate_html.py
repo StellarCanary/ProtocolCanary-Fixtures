@@ -225,8 +225,8 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--link-prefix",
-        default="../protocol-28/",
-        help="Prefix for fixture file hyperlinks",
+        default=None,
+        help="Prefix for fixture file hyperlinks (default: ../protocol-<N>/ from registry)",
     )
     args = parser.parse_args(argv)
 
@@ -234,7 +234,15 @@ def main(argv: list[str] | None = None) -> int:
     reg_path = Path(reg_path_str) if reg_path_str else None
     data = load_registry(reg_path)
 
-    html_content = generate_catalogue_html(data, link_prefix=args.link_prefix)
+    link_prefix = args.link_prefix
+    if link_prefix is None:
+        protocol = data.get("protocol")
+        if isinstance(protocol, int) and not isinstance(protocol, bool):
+            link_prefix = f"../protocol-{protocol}/"
+        else:
+            link_prefix = "../protocol-28/"
+
+    html_content = generate_catalogue_html(data, link_prefix=link_prefix)
 
     out_path = Path(args.output)
     out_path.parent.mkdir(parents=True, exist_ok=True)
