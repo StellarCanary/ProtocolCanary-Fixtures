@@ -368,7 +368,7 @@ def extract_links_from_file(path: Path) -> list[str]:
     except OSError:
         return []
 
-    text = content.decode("utf-8", errors="replace")
+    text = content.decode("utf-8-sig", errors="replace")
     found_urls: set[str] = set()
 
     # 1. Header comments: comments at the top of the file before the first TOML body key.

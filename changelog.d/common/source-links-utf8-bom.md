@@ -1,0 +1,1 @@
+- Preserve header links and source references in UTF-8 BOM-prefixed fixtures.
