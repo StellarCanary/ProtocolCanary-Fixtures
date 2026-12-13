@@ -1,0 +1,1 @@
+- Reject missing, non-file, malformed, duplicate-key, and non-object registry inputs before writing a catalogue.

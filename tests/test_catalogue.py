@@ -1,9 +1,11 @@
 """Tests for tools/catalogue/generate_html.py (F-005, issue #274)."""
 from __future__ import annotations
 
+import io
 import json
 import tempfile
 import unittest
+from contextlib import redirect_stderr
 from pathlib import Path
 
 from tools.catalogue import generate_html
@@ -144,11 +146,29 @@ class TestCatalogueGenerator(unittest.TestCase):
         self.assertIn("p28-custom-no-path", html)
         self.assertIn("No file link", html)
 
-    def test_load_registry_fallback_and_options(self) -> None:
-        # Nonexistent path returns fallback empty registry
-        nonexistent = Path("/nonexistent/registry.json")
-        reg = generate_html.load_registry(nonexistent)
-        self.assertEqual(reg.get("registryVersion"), 1)
+    def test_rejects_invalid_explicit_registry_before_writing(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root = Path(tmpdir)
+            output = root / "index.html"
+            output.write_text("original", encoding="utf-8")
+            for name, content in (
+                ("missing", None),
+                ("directory", None),
+                ("malformed", "{"),
+                ("duplicate", '{"protocol": 28, "protocol": 30}'),
+                ("array", "[]"),
+            ):
+                path = root / name
+                if name == "directory":
+                    path.mkdir()
+                elif content is not None:
+                    path.write_text(content, encoding="utf-8")
+                for args in ([str(path)], ["--registry", str(path)]):
+                    with self.subTest(args=args), redirect_stderr(io.StringIO()) as errors:
+                        code = generate_html.main([*args, "-o", str(output)])
+                        self.assertNotEqual(code, 0)
+                        self.assertIn(str(path), errors.getvalue())
+                        self.assertEqual(output.read_text(encoding="utf-8"), "original")
 
     def test_main_cli_execution(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:

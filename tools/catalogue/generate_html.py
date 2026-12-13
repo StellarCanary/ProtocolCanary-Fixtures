@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import argparse
 import html
-import json
 import sys
 from pathlib import Path
 from typing import Any
@@ -16,6 +15,8 @@ from typing import Any
 REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
+
+from tools.common.json_strict import load_json
 
 SURFACES = ("rpc", "xdr", "soroban")
 
@@ -199,8 +200,13 @@ def generate_catalogue_markdown(
 
 def load_registry(path: Path | None) -> dict[str, Any]:
     """Load registry JSON from path or construct from protocol-28."""
-    if path and path.exists():
-        return json.loads(path.read_text(encoding="utf-8"))
+    if path is not None:
+        if not path.is_file():
+            raise ValueError(f"{path}: expected a regular registry file")
+        data = load_json(path.read_text(encoding="utf-8"), str(path))
+        if not isinstance(data, dict):
+            raise ValueError(f"{path}: expected a JSON object")
+        return data
 
     # Fallback to generating from protocol-28 pack directory
     p28_dir = REPO_ROOT / "protocol-28"
@@ -230,9 +236,13 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
 
-    reg_path_str = args.registry_opt or args.registry
-    reg_path = Path(reg_path_str) if reg_path_str else None
-    data = load_registry(reg_path)
+    reg_path_str = args.registry_opt if args.registry_opt is not None else args.registry
+    reg_path = Path(reg_path_str) if reg_path_str is not None else None
+    try:
+        data = load_registry(reg_path)
+    except (OSError, ValueError) as error:
+        print(f"Error loading registry: {error}", file=sys.stderr)
+        return 1
 
     html_content = generate_catalogue_html(data, link_prefix=args.link_prefix)
 
