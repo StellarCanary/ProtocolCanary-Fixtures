@@ -508,6 +508,19 @@ class OutputFormatTests(unittest.TestCase):
             code = diff.main(list(args))
         return code, out.getvalue(), err.getvalue()
 
+    def test_every_format_writes_utf8_lf_through_a_translating_stdout(self) -> None:
+        for output_format in ("text", "json", "markdown"):
+            with self.subTest(output_format=output_format):
+                args = (str(self.old_path), str(self.new_path), "--format", output_format)
+                code, expected, _ = self.run_tool(*args)
+                self.assertEqual(code, 0)
+                with io.BytesIO() as raw:
+                    with io.TextIOWrapper(raw, encoding="cp1252", newline="\r\n") as stdout:
+                        with contextlib.redirect_stdout(stdout):
+                            self.assertEqual(diff.main(list(args)), 0)
+                        stdout.flush()
+                        self.assertEqual(raw.getvalue(), expected.encode("utf-8"))
+
     def test_the_text_format_lists_every_change_under_its_heading(self) -> None:
         code, out, err = self.run_tool(str(self.old_path), str(self.new_path))
         self.assertEqual(code, 0, err)

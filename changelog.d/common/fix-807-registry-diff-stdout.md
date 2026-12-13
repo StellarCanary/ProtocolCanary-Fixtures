@@ -1,0 +1,1 @@
+- Registry diff writes UTF-8 with LF line endings consistently across platforms.

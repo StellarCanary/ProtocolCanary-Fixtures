@@ -368,11 +368,18 @@ def main(argv: list[str]) -> int:
     old = _summary(args.old, old_registry)
     new = _summary(args.new, new_registry)
     if args.format == "json":
-        sys.stdout.write(render_json(diff, old, new))
+        text = render_json(diff, old, new)
     elif args.format == "markdown":
-        sys.stdout.write(render_markdown(diff, old, new))
+        text = render_markdown(diff, old, new)
     else:
-        sys.stdout.write(render_text(diff, old, new))
+        text = render_text(diff, old, new)
+    # Keep redirected output UTF-8 with LF regardless of stdout's text mode.
+    buffer = getattr(sys.stdout, "buffer", None)
+    if buffer is not None:
+        buffer.write(text.encode("utf-8"))
+        buffer.flush()
+    else:
+        sys.stdout.write(text)
     return 0
 
 
