@@ -17,6 +17,9 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
+from tools.common import paths
+from tools.common.atomic_write import write_bytes_atomic
+
 SURFACES = ("rpc", "xdr", "soroban")
 
 
@@ -237,8 +240,15 @@ def main(argv: list[str] | None = None) -> int:
     html_content = generate_catalogue_html(data, link_prefix=args.link_prefix)
 
     out_path = Path(args.output)
+    protected = [(reg_path, "the input registry")] if reg_path is not None else []
+    try:
+        paths.check_target_safety(out_path, protected)
+    except ValueError as error:
+        print(f"error: {error}", file=sys.stderr)
+        return 1
+
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    out_path.write_text(html_content, encoding="utf-8")
+    write_bytes_atomic(out_path, html_content.replace("\r\n", "\n").encode("utf-8"))
     print(f"OK: wrote catalogue to {out_path}")
     return 0
 

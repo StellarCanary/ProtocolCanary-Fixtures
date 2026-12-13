@@ -1,0 +1,1 @@
+- Validate catalogue output path with `tools.common.paths.check_target_safety` against the input registry and write UTF-8 LF bytes via `tools.common.atomic_write.write_bytes_atomic` in `tools/catalogue/generate_html.py` (#827).

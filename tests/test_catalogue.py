@@ -1,10 +1,13 @@
 """Tests for tools/catalogue/generate_html.py (F-005, issue #274)."""
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from tools.catalogue import generate_html
 from tools.registry import generate as registry_generate
@@ -201,6 +204,42 @@ class TestCatalogueGenerator(unittest.TestCase):
 
         self.assertEqual(protocols, sorted(set(protocols)))
         self.assertEqual(protocols, list(range(protocols[0], protocols[0] + len(protocols))))
+
+    def test_main_enforces_target_safety_and_writes_atomic_utf8_lf(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = Path(tmpdir)
+            reg_path = tmp / "registry.json"
+            reg_bytes = json.dumps(self.sample_registry).encode("utf-8")
+            reg_path.write_bytes(reg_bytes)
+
+            # Refuses to overwrite the input registry file
+            stderr = io.StringIO()
+            with contextlib.redirect_stderr(stderr):
+                code = generate_html.main(["--registry", str(reg_path), "--output", str(reg_path)])
+            self.assertEqual(code, 1)
+            self.assertIn("same file", stderr.getvalue())
+            self.assertEqual(reg_path.read_bytes(), reg_bytes)
+
+            # Refuses to write to an existing directory
+            dir_out = tmp / "existing_dir"
+            dir_out.mkdir()
+            stderr_dir = io.StringIO()
+            with contextlib.redirect_stderr(stderr_dir):
+                code_dir = generate_html.main(["--registry", str(reg_path), "--output", str(dir_out)])
+            self.assertEqual(code_dir, 1)
+            self.assertIn("directory", stderr_dir.getvalue())
+
+            # Normal write emits UTF-8 LF bytes via write_bytes_atomic
+            out_path = tmp / "catalogue.html"
+            with mock.patch.object(
+                generate_html, "write_bytes_atomic", wraps=generate_html.write_bytes_atomic
+            ) as spy:
+                code_ok = generate_html.main(["--registry", str(reg_path), "--output", str(out_path)])
+            self.assertEqual(code_ok, 0)
+            spy.assert_called_once()
+            raw = out_path.read_bytes()
+            self.assertNotIn(b"\r\n", raw)
+            self.assertIn(b"<!DOCTYPE html>", raw)
 
 
 if __name__ == "__main__":
