@@ -156,6 +156,12 @@ def generate_catalogue_html(
     return "\n".join(html_parts)
 
 
+def _escape_md_cell(value: object) -> str:
+    """Escape pipes and normalize newlines for a Markdown table cell."""
+    text = str(value).replace("\r\n", " ").replace("\n", " ").replace("\r", " ")
+    return text.replace("|", "\\|")
+
+
 def generate_catalogue_markdown(
     registry_data: dict[str, Any], link_prefix: str = "../protocol-28/"
 ) -> str:
@@ -164,10 +170,13 @@ def generate_catalogue_markdown(
     fixtures = registry_data.get("fixtures", [])
 
     grouped: dict[str, list[dict[str, Any]]] = {s: [] for s in SURFACES}
+    other_surface_fixtures: list[dict[str, Any]] = []
     for fixture in fixtures:
         surface = str(fixture.get("surface", "")).lower()
         if surface in grouped:
             grouped[surface].append(fixture)
+        else:
+            other_surface_fixtures.append(fixture)
 
     md_lines = [
         f"# Protocol Canary Fixture Catalogue (Protocol {protocol})\n",
@@ -186,12 +195,36 @@ def generate_catalogue_markdown(
         md_lines.append("| Fixture ID | Category | Description | Link |")
         md_lines.append("|---|---|---|---|")
         for f in items:
-            fix_id = f.get("id") or "unnamed-fixture"
-            cat = f.get("category") or "uncategorized"
-            desc = f.get("description") or "No description provided."
+            fix_id = _escape_md_cell(f.get("id") or "unnamed-fixture")
+            cat = _escape_md_cell(f.get("category") or "uncategorized")
+            desc = _escape_md_cell(f.get("description") or "No description provided.")
             path = f.get("path") or ""
-            link = f"[{path}]({link_prefix}{path})" if path else "No link"
+            if path:
+                escaped_path = _escape_md_cell(path)
+                href = _escape_md_cell(f"{link_prefix}{path}")
+                link = f"[{escaped_path}]({href})"
+            else:
+                link = "No link"
             md_lines.append(f"| `{fix_id}` | {cat} | {desc} | {link} |")
+        md_lines.append("")
+
+    if other_surface_fixtures:
+        md_lines.append("## Other Surfaces\n")
+        md_lines.append("| Fixture ID | Surface | Category | Description | Link |")
+        md_lines.append("|---|---|---|---|---|")
+        for f in other_surface_fixtures:
+            fix_id = _escape_md_cell(f.get("id") or "unnamed-fixture")
+            surface_name = _escape_md_cell(f.get("surface") or "unknown")
+            cat = _escape_md_cell(f.get("category") or "uncategorized")
+            desc = _escape_md_cell(f.get("description") or "No description provided.")
+            path = f.get("path") or ""
+            if path:
+                escaped_path = _escape_md_cell(path)
+                href = _escape_md_cell(f"{link_prefix}{path}")
+                link = f"[{escaped_path}]({href})"
+            else:
+                link = "No link"
+            md_lines.append(f"| `{fix_id}` | {surface_name} | {cat} | {desc} | {link} |")
         md_lines.append("")
 
     return "\n".join(md_lines)

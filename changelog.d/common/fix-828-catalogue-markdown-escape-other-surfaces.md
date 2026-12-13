@@ -1,0 +1,1 @@
+- Escape `|` and normalize newlines in Markdown table cells and render an `## Other Surfaces` section in `generate_catalogue_markdown` (`tools/catalogue/generate_html.py`) (#828).

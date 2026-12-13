@@ -202,6 +202,34 @@ class TestCatalogueGenerator(unittest.TestCase):
         self.assertEqual(protocols, sorted(set(protocols)))
         self.assertEqual(protocols, list(range(protocols[0], protocols[0] + len(protocols))))
 
+    def test_markdown_escapes_table_cells_and_includes_other_surfaces(self) -> None:
+        reg = {
+            "registryVersion": 1,
+            "protocol": 28,
+            "fixtures": [
+                {
+                    "id": "p28-rpc-pipe|nl",
+                    "surface": "rpc",
+                    "category": "cat|1\nline2",
+                    "description": "Desc with | pipe\nand newline\r\nand crlf",
+                    "path": "rpc/p28-rpc-pipe.toml",
+                },
+                {
+                    "id": "p28-custom-1",
+                    "surface": "horizon",
+                    "category": "custom|cat",
+                    "description": "Custom surface\ndescription",
+                    "path": "horizon/p28-custom-1.toml",
+                },
+            ],
+        }
+        md = generate_html.generate_catalogue_markdown(reg)
+        self.assertIn(r"`p28-rpc-pipe\|nl`", md)
+        self.assertIn(r"cat\|1 line2", md)
+        self.assertIn(r"Desc with \| pipe and newline and crlf", md)
+        self.assertIn("## Other Surfaces", md)
+        self.assertIn("| `p28-custom-1` | horizon | custom\\|cat | Custom surface description |", md)
+
 
 if __name__ == "__main__":
     unittest.main()
