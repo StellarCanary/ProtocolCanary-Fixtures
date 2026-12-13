@@ -28,10 +28,16 @@ Requires Python 3.11+ and nothing outside the standard library.
 """
 from __future__ import annotations
 
-import json
 import re
+import sys
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+from tools.common.json_strict import JSONInputError, load_json
 
 RUN_RECORD_VERSION = 1
 RUN_RECORD_OUTCOMES = ("passed", "failed")
@@ -127,9 +133,7 @@ def validate_run_record(record: object, now: datetime | None = None) -> list[str
         if instant_problem:
             problems.append(instant_problem)
         else:
-            moment = datetime.strptime(
-                str(record["checkedAt"]).split(".")[0].rstrip("Z"), "%Y-%m-%dT%H:%M:%S"
-            ).replace(tzinfo=UTC)
+            moment = datetime.fromisoformat(str(record["checkedAt"]).replace("Z", "+00:00"))
             reference = now or datetime.now(UTC)
             if moment > reference + CLOCK_SKEW:
                 problems.append(
@@ -171,8 +175,8 @@ def load_run_record(path: Path, now: datetime | None = None) -> dict:
     except (OSError, UnicodeDecodeError) as error:
         raise RunRecordError(f"cannot read the run record {path}: {error}") from None
     try:
-        record = json.loads(text)
-    except json.JSONDecodeError as error:
+        record = load_json(text, what=str(path))
+    except JSONInputError as error:
         raise RunRecordError(f"{path} is not valid JSON: {error}") from None
     problems = validate_run_record(record, now=now)
     if problems:

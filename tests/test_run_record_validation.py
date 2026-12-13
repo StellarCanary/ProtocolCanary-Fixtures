@@ -288,6 +288,34 @@ class RunRecordLoadingTests(unittest.TestCase):
         with self.assertRaisesRegex(run_records.RunRecordError, "not valid JSON"):
             run_records.load_run_records(self.root, now=FIXED_NOW)
 
+    def test_load_run_record_rejects_duplicate_keys(self) -> None:
+        dup_path = self.root / "dup.json"
+        dup_path.write_text(
+            '{"runRecordVersion": 1, "runRecordVersion": 1, '
+            '"engineVersion": "0.2.0", '
+            f'"packDigest": "{VALID_DIGEST}", '
+            '"checkedAt": "2026-10-22T11:55:00Z", '
+            '"verifier": {"name": "ci", "version": "1.0.0"}, '
+            '"outcome": "passed"}',
+            encoding="utf-8",
+        )
+        with self.assertRaisesRegex(run_records.RunRecordError, "not valid JSON"):
+            run_records.load_run_record(dup_path, now=FIXED_NOW)
+
+    def test_checked_at_preserves_fractional_seconds_in_clock_skew_check(self) -> None:
+        boundary_ok = {
+            **MINIMAL_RECORD,
+            "checkedAt": "2026-10-22T12:05:00.000000Z",
+        }
+        self.assertEqual(run_records.validate_run_record(boundary_ok, now=FIXED_NOW), [])
+
+        just_over = {
+            **MINIMAL_RECORD,
+            "checkedAt": "2026-10-22T12:05:00.000001Z",
+        }
+        problems = run_records.validate_run_record(just_over, now=FIXED_NOW)
+        self.assertTrue(any("in the future" in p for p in problems), problems)
+
 
 if __name__ == "__main__":
     unittest.main()

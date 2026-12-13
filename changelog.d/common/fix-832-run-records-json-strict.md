@@ -1,0 +1,1 @@
+- Use `tools.common.json_strict.load_json` in `load_run_record` and preserve fractional-second precision when checking `checkedAt` against `CLOCK_SKEW` in `tools/release/run_records.py` (#832).
