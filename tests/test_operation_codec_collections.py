@@ -192,6 +192,104 @@ class CollectionOperationCodecTests(unittest.TestCase):
         with self.assertRaisesRegex(xdr_codec.XdrCodecError, "exceeds maximum allowed 64"):
             encode_operation(overlong_name)
 
+    def test_manage_data_decode_and_encode_boundaries(self) -> None:
+        # 64-byte data_name and 64-byte data_value encode/decode roundtrip
+        max_op = xdr_codec.Operation(
+            source_account=None,
+            body=xdr_codec.OperationBody(
+                op_type=operation_xdr.OPERATION_TYPE_MANAGE_DATA,
+                operation=operation_xdr.ManageDataOp(data_name="a" * 64, data_value=b"b" * 64),
+            ),
+        )
+        encoded_max = encode_operation(max_op)
+        self.assertEqual(decode_operation(encoded_max), max_op)
+
+        # 65-byte data_name on decode
+        overlong_name_raw = (
+            (0).to_bytes(4, "big")
+            + operation_xdr.OPERATION_TYPE_MANAGE_DATA.to_bytes(4, "big")
+            + (65).to_bytes(4, "big")
+            + (b"a" * 65)
+            + b"\x00\x00\x00"
+            + (0).to_bytes(4, "big")
+        )
+        with self.assertRaisesRegex(xdr_codec.XdrCodecError, "exceeds maximum allowed 64"):
+            decode_operation(overlong_name_raw)
+
+        # Invalid UTF-8 in data_name on decode
+        invalid_utf8_raw = (
+            (0).to_bytes(4, "big")
+            + operation_xdr.OPERATION_TYPE_MANAGE_DATA.to_bytes(4, "big")
+            + (4).to_bytes(4, "big")
+            + b"\xff\xfe\xfd\xfc"
+            + (0).to_bytes(4, "big")
+        )
+        with self.assertRaisesRegex(xdr_codec.XdrCodecError, "invalid UTF-8 in string"):
+            decode_operation(invalid_utf8_raw)
+
+        # Present flag 2 on decode
+        bad_flag_raw = (
+            (0).to_bytes(4, "big")
+            + operation_xdr.OPERATION_TYPE_MANAGE_DATA.to_bytes(4, "big")
+            + (4).to_bytes(4, "big")
+            + b"name"
+            + (2).to_bytes(4, "big")
+        )
+        with self.assertRaisesRegex(xdr_codec.XdrCodecError, "dataValue pointer discriminant: 2"):
+            decode_operation(bad_flag_raw)
+
+    def test_path_payment_strict_send_and_receive_path_length_boundaries(self) -> None:
+        native = xdr_codec.Asset(asset_type=xdr_codec.ASSET_TYPE_NATIVE)
+        dest = xdr_codec.MuxedAccount(
+            key_type=xdr_codec.KEY_TYPE_ED25519, ed25519=b"\x11" * 32
+        )
+
+        # PathPaymentStrictSendOp with 5 assets roundtrips; 6 assets fails on encode & decode.
+        send_five = xdr_codec.Operation(
+            source_account=None,
+            body=xdr_codec.OperationBody(
+                op_type=operation_xdr.OPERATION_TYPE_PATH_PAYMENT_STRICT_SEND,
+                operation=operation_xdr.PathPaymentStrictSendOp(
+                    send_asset=native,
+                    send_amount=10,
+                    destination=dest,
+                    dest_asset=native,
+                    dest_min=1,
+                    path=[native] * 5,
+                ),
+            ),
+        )
+        send_five_raw = encode_operation(send_five)
+        self.assertEqual(decode_operation(send_five_raw), send_five)
+
+        send_six = xdr_codec.Operation(
+            source_account=None,
+            body=xdr_codec.OperationBody(
+                op_type=operation_xdr.OPERATION_TYPE_PATH_PAYMENT_STRICT_SEND,
+                operation=operation_xdr.PathPaymentStrictSendOp(
+                    send_asset=native,
+                    send_amount=10,
+                    destination=dest,
+                    dest_asset=native,
+                    dest_min=1,
+                    path=[native] * 6,
+                ),
+            ),
+        )
+        with self.assertRaisesRegex(
+            xdr_codec.XdrCodecError, "Asset path length 6 exceeds maximum 5"
+        ):
+            encode_operation(send_six)
+
+        send_six_raw = bytearray(send_five_raw)
+        path_count_offset = 4 + 4 + 4 + 8 + 36 + 4 + 8
+        send_six_raw[path_count_offset : path_count_offset + 4] = (6).to_bytes(4, "big")
+        send_six_raw.extend(b"\x00\x00\x00\x00")
+        with self.assertRaisesRegex(
+            xdr_codec.XdrCodecError, "Asset path length 6 exceeds maximum 5"
+        ):
+            decode_operation(bytes(send_six_raw))
+
 
 if __name__ == "__main__":
     unittest.main()
