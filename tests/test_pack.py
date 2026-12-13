@@ -515,6 +515,24 @@ class VerifiedPackTests(Scratch):
         with self.assertRaisesRegex(pack.PackError, "30-day freshness"):
             pack.check_verified_evidence(pack_dir)
 
+    def test_protocol29_live_evidence_accepts_utf8_bom_fixture(self) -> None:
+        pack_dir = self.root / "protocol-29"
+        pack_dir.mkdir()
+        self.write_protocol29_live_evidence(pack_dir)
+        fixture_path = next(pack_dir.rglob("*.toml"))
+        fixture_path.write_text("\ufeff" + fixture_path.read_text(encoding="utf-8"), encoding="utf-8")
+        rel_path = fixture_path.relative_to(pack_dir).as_posix()
+        registry = {"fixtures": [{"id": "p29-rpc-version-info-protocol-29", "path": rel_path}]}
+        fixture_hashes = {"p29-rpc-version-info-protocol-29": "0" * 64}
+        with self.assertRaisesRegex(pack.PackError, "requires live-read-only records"):
+            pack._check_protocol29_live_evidence(
+                pack_dir,
+                registry,
+                fixture_hashes,
+                [],
+                pack.datetime.datetime.now(pack.datetime.timezone.utc),
+            )
+
 
 class CompressionFormatTests(Scratch):
     """Issue #598: pack validation rejects archives with wrong compression.

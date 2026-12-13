@@ -294,7 +294,7 @@ def _check_protocol29_live_evidence(
     for fixture in registry["fixtures"]:
         fixture_path = pack / fixture["path"]
         try:
-            parsed = tomllib.loads(fixture_path.read_text(encoding="utf-8"))
+            parsed = tomllib.loads(fixture_path.read_text(encoding="utf-8").lstrip("\ufeff"))
         except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as error:
             raise PackError(f"could not read Protocol 29 fixture {fixture_path}: {error}") from None
         method = parsed.get("method")
@@ -443,7 +443,7 @@ def _check_protocol30_live_evidence(
     for fixture in registry["fixtures"]:
         fixture_path = pack / fixture["path"]
         try:
-            body = tomllib.loads(fixture_path.read_text(encoding="utf-8"))
+            body = tomllib.loads(fixture_path.read_text(encoding="utf-8").lstrip("\ufeff"))
         except (OSError, UnicodeError, tomllib.TOMLDecodeError) as exc:
             raise PackError(f"Protocol 30 fixture cannot be parsed: {fixture_path}: {exc}") from None
         if fixture["surface"] == "xdr":
