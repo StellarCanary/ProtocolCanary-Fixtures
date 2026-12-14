@@ -727,5 +727,12 @@ class RepositoryPackReadmeTests(unittest.TestCase):
         self.assertEqual(report29.errors, [])
 
 
+    def test_releasing_guide_does_not_hardcode_stale_fixture_counts(self) -> None:
+        releasing_md = (REPO_ROOT / "docs" / "releasing.md").read_text(encoding="utf-8")
+        self.assertNotIn("95 fixture file(s)", releasing_md)
+        self.assertNotIn("93 fixture(s), 93 file(s)", releasing_md)
+        self.assertIn("<N> fixture file(s) valid across <M> root(s)", releasing_md)
+
+
 if __name__ == "__main__":
     unittest.main()
