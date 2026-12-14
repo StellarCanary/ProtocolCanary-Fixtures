@@ -52,7 +52,7 @@ python3 tools/validate/validate.py
 
 Expected output:
 ```
-OK: 95 fixture file(s) valid across 4 root(s)
+OK: <N> fixture file(s) valid across <M> root(s)
 ```
 
 ### Step 2.2: Repository test suite
@@ -144,7 +144,7 @@ Expected output:
 OK: wrote dist/protocolcanary-fixtures-0.1.0.tar.gz
 sha256   25db2c1e3cdeeba302cf4dcc3d0c28d3b3728ae0260d990dcba51bcd13b81e92
 bytes    44774
-entries  106
+entries  <entries>
 digest   sha256:7bfce5afab4874b3e1622ef313dc4c398193d037d80fda306129677e556f1750
 ```
 
@@ -157,7 +157,7 @@ python3 tools/pack/verify_archive.py dist/protocolcanary-fixtures-0.1.0.tar.gz
 
 Expected output:
 ```
-OK: protocolcanary-fixtures-0.1.0.tar.gz: 93 fixture(s), 93 file(s) valid; registry and pack digest match
+OK: protocolcanary-fixtures-0.1.0.tar.gz: <N> fixture(s), <N> file(s) valid; registry and pack digest match
 ```
 
 ### Step 3.3: Generate the release manifest
@@ -185,7 +185,7 @@ python3 tools/pack/verify_archive.py dist/protocolcanary-fixtures-0.1.0.tar.gz \
 
 Expected output:
 ```
-OK: protocolcanary-fixtures-0.1.0.tar.gz: 93 fixture(s), 93 file(s) valid; registry and pack digest match
+OK: protocolcanary-fixtures-0.1.0.tar.gz: <N> fixture(s), <N> file(s) valid; registry and pack digest match
 ```
 
 Verify the checksum file:
