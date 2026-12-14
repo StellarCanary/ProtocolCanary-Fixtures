@@ -1,0 +1,1 @@
+- Reject repeated required capabilities during registry generation, matching fixture validation.

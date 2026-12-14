@@ -486,6 +486,13 @@ class InvalidPackTests(PackCase):
             {"d/f.toml": fixture_toml("p28-f", extra="input_file = 5\n")}, "must be a string"
         )
 
+    def test_repeated_required_capability(self) -> None:
+        extra = 'required_capabilities = ["rpc-client", "wasm-artifact", "rpc-client"]\n'
+        self.assert_invalid(
+            {"d/f.toml": fixture_toml("p28-f", extra=extra)},
+            "duplicate entry in 'required_capabilities'",
+        )
+
     def test_invalid_required_capabilities(self) -> None:
         self.assert_invalid(
             {"d/f.toml": fixture_toml("p28-f", extra='required_capabilities = "x"\n')},

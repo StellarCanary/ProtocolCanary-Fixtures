@@ -161,7 +161,7 @@ input_file = "..."                     # optional, see below
 
 The three optional fields above and what they mean:
 
-- **`required_capabilities`** — an array of kebab-case capability strings
+- **`required_capabilities`** — an array of distinct kebab-case capability strings
   (e.g. `soroban-contract`, `rpc-client`) a fixture needs; a target project
   lacking one skips the fixture rather than failing it.
 - **`input_file`** — a path, relative to the fixture file, to externally

@@ -375,6 +375,8 @@ def build_registry(
                     f"{path}: field 'required_capabilities' must be an array of "
                     "non-empty strings"
                 )
+            if len(set(capabilities)) != len(capabilities):
+                raise PackError(f"{path}: duplicate entry in 'required_capabilities'")
             entry["requiredCapabilities"] = list(capabilities)
         entry["payloads"] = [
             {"path": p, "sha256": payloads[p]} for p in sorted(payloads, key=_utf8_key)
