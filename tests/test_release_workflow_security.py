@@ -151,7 +151,7 @@ class ReleaseWorkflowSecurityTests(unittest.TestCase):
         self.assertIn("fixtures-p28-v0.1.0", docs)
         self.assertIn("fixtures-p29-v0.1.0", docs)
         self.assertIn("<n> fixture file(s) valid across <m> root(s)", docs)
-        self.assertIn("93 fixture(s), 93 file(s) valid", docs)
+        self.assertIn("<n> fixture(s), <n> file(s) valid", docs)
         self.assertNotIn("OK: 31 fixture file(s)", docs)
         self.assertNotIn("(e.g. `v0.1.1`)", docs)
 
