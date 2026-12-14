@@ -44,9 +44,9 @@ repository run at 05:17 and 06:00 UTC, and the top of the hour is when the
 GitHub Actions scheduler is busiest. Weekly is well inside decision D-05's
 30-day freshness window.
 
-**The Protocol 28 schedule is the existing workflow setting. Protocol 29's
-separate schedule is documented in
-[Protocol 29 live verification](protocol-29-live-verification.md).
+**Protocol 28 still runs weekly.** The separate
+[Protocol 29 workflow](../.github/workflows/protocol29-live-evidence.yml)
+runs only when manually dispatched for historical diagnostics.
 
 ## The endpoints and the methods
 
