@@ -75,10 +75,10 @@ class DocumentedScriptTests(unittest.TestCase):
         self.assertGreater(len(self.scripts), 0)
 
     def test_the_scan_covers_tool_paths_embedded_in_commands(self) -> None:
-        # check_all.py is named only inside a command span, not in the table
-        # of tools; the old start-of-span pattern missed it.
-        self.assertIn("tools/registry/check_all.py", self.scripts)
-        self.assertIn("tools/validate/validate_registry.py", self.scripts)
+        commands = "\n".join(line for line in self.text.splitlines() if "python3 tools/" in line)
+        scripts = documented_python_scripts(commands)
+        self.assertIn("tools/registry/check_all.py", scripts)
+        self.assertIn("tools/validate/validate_registry.py", scripts)
 
     def test_every_referenced_script_is_a_regular_readable_file(self) -> None:
         for script in self.scripts:

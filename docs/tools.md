@@ -21,7 +21,18 @@ CI jobs, release workflows, and contributor scripts rely on these contracts. Any
 11. [`tools/validate/schema_sync.py`](#toolsvalidateschema_syncpy)
 12. [`tools/evidence/capture_live.py`](#toolsevidencecapture_livepy)
 13. [`tools/validate/validate_registry.py`](#toolsvalidatevalidate_registrypy)
-14. [Observed Inconsistencies](#observed-inconsistencies)
+14. [`tools/catalogue/generate_html.py`](#toolscataloguegenerate_htmlpy)
+15. [`tools/coverage/report.py`](#toolscoveragereportpy)
+16. [`tools/evidence/freshness.py`](#toolsevidencefreshnesspy)
+17. [`tools/registry/check_all.py`](#toolsregistrycheck_allpy)
+18. [`tools/release/changelog.py`](#toolsreleasechangelogpy)
+19. [`tools/release/select_pack.py`](#toolsreleaseselect_packpy)
+20. [`tools/scaffold/new_fixture.py`](#toolsscaffoldnew_fixturepy)
+21. [`tools/validate/check_changelog.py`](#toolsvalidatecheck_changelogpy)
+22. [`tools/validate/check_root_files.py`](#toolsvalidatecheck_root_filespy)
+23. [`tools/validate/check_source_links.py`](#toolsvalidatecheck_source_linkspy)
+24. [`tools/ml-dsa-vectors`](#toolsml-dsa-vectors)
+25. [Observed Inconsistencies](#observed-inconsistencies)
 
 ---
 
@@ -476,6 +487,220 @@ python3 tools/validate/validate_registry.py [PACK ...] [--registry PATH]
 
 - **stdout**: one `OK:` line per pack that matches its generated registry; help text when `--help` is invoked.
 - **stderr**: one `error:` line per problem, a final `FAILED: N problem(s)` summary, input errors, and usage on a command-line error.
+
+---
+
+## `tools/catalogue/generate_html.py`
+
+Build a browsable HTML catalogue grouped by surface and category.
+
+```bash
+python3 tools/catalogue/generate_html.py --output /tmp/catalogue.html --link-prefix "file://$PWD/protocol-28/"
+```
+
+### Options
+
+- Pass a registry path directly or with `--registry PATH` (takes precedence). An omitted or missing file falls back to scanning the Protocol 28 pack.
+- `-o, --output PATH` defaults to `docs/catalogue.html`. Set `--link-prefix PREFIX` to match the pack's location relative to the HTML file (default `../protocol-28/`).
+- `-h, --help` prints usage.
+
+### Exit Codes
+
+`0` prints the destination or help to stdout. Invalid JSON or a write failure exits `1`. Argument errors exit `2`. Errors go to stderr.
+
+---
+
+## `tools/coverage/report.py`
+
+Count fixtures by capability in the specified packs, or all packs if omitted. A count measures fixture presence only.
+
+```bash
+python3 tools/coverage/report.py protocol-28 --format json
+```
+
+### Options
+
+- `--format text|json` selects a table (default) or one JSON document.
+- `--validator PATH` loads capability definitions from another validator.
+- `-h, --help` prints usage.
+
+### Exit Codes
+
+`0` writes the report or help to stdout. Pack or validator errors exit `1`, and argument errors exit `2`, with diagnostics on stderr.
+
+---
+
+## `tools/evidence/freshness.py`
+
+Read JSON record files or scan directories recursively and compare each `checkedAt` timestamp with the current UTC date. Without paths, scan `protocol-*/evidence/records` and the top-level evidence directory.
+
+```bash
+python3 tools/evidence/freshness.py
+```
+
+### Options
+
+- `--strict` fails on stale evidence. Records under 30 days old are fresh, 30 through 90 days are aging, and older records are stale.
+- `-h, --help` prints usage.
+
+### Exit Codes
+
+`0` for success or help, `1` for record errors or stale records in strict mode, `2` for argument errors. The table, counts and help go to stdout. Error details go to stderr.
+
+---
+
+## `tools/registry/check_all.py`
+
+Generate each registry twice in a temporary directory, compare the bytes and validate the pack against the result. Packs without TOML fixtures are skipped.
+
+```bash
+python3 tools/registry/check_all.py protocol-28
+```
+
+### Options
+
+Pass one or more pack directories or omit them to check all packs. `-h, --help` prints usage.
+
+### Exit Codes
+
+`0` for success, skips or help, `1` for a pack, generation, comparison or validation failure, `2` for argument errors. Status and help go to stdout. Errors go to stderr.
+
+---
+
+## `tools/release/changelog.py`
+
+Combine common and pack-specific fragments into Markdown release notes.
+
+```bash
+python3 tools/release/changelog.py --protocol 28 --version 1.2.3 --output /tmp/release.md
+```
+
+### Options
+
+- Supply `--protocol NUMBER`, `--version MAJOR.MINOR.PATCH` and `--output PATH`. The tool creates parent directories and replaces the destination.
+- `-h, --help` prints usage.
+
+### Exit Codes
+
+`0` prints the output path or help to stdout. Changelog and file errors exit `1`. Argument errors exit `2`. Errors go to stderr.
+
+---
+
+## `tools/release/select_pack.py`
+
+Resolve a release event into pack, protocol, version and verification settings.
+
+```bash
+python3 tools/release/select_pack.py --event workflow_dispatch --protocol 28 --version 1.2.3
+```
+
+### Options
+
+- For `--event workflow_dispatch`, supply `--protocol` and `--version` directly.
+- For `--event push` or `--event release`, pass a versioned `--tag` such as `fixtures-p29-v1.2.3`, the matching `--ref refs/tags/fixtures-p29-v1.2.3` and full commit `--sha`. The tag supplies both protocol and version. `--main-ref` defaults to `refs/remotes/origin/main`.
+- `-h, --help` prints usage.
+
+### Exit Codes
+
+`0` writes one `key=value` pair per line or help to stdout. Invalid arguments or release selections exit `2` with diagnostics on stderr.
+
+---
+
+## `tools/scaffold/new_fixture.py`
+
+Create a TOML skeleton. Fill in the placeholders and validate it before submitting a fixture.
+
+```bash
+python3 tools/scaffold/new_fixture.py --surface xdr --protocol 28 --id p28-xdr-sample --category smoke --output-dir /tmp/example
+```
+
+### Options
+
+- Supply `--surface rpc|soroban|xdr`, a positive `--protocol`, a lowercase `--id` and a `--category`.
+- `--output-dir DIR` sets the base directory (default repository root). `--force` permits replacing an existing file. The tool refuses to replace a symlink.
+- `-h, --help` prints usage.
+
+### Exit Codes
+
+`0` prints the new path and next steps or help to stdout. Validation or file creation failures exit `1`. Argument parsing errors exit `2`. Errors go to stderr.
+
+---
+
+## `tools/validate/check_changelog.py`
+
+Check whether a change to packs, schemas or tools includes a new changelog fragment.
+
+```bash
+python3 tools/validate/check_changelog.py --files docs/tools.md
+```
+
+### Options
+
+- Pass paths directly, with `--files`, or one per line via `--stdin`. Use `--base REF` for a Git comparison and `--repo-root DIR` to select the checkout.
+- Supply labels with repeated `--label`, a comma-separated or JSON list in `--labels`, or a GitHub payload via `--event-path PATH`.
+- `--summary-file FILE` records a Markdown summary. `-h, --help` prints usage.
+
+### Exit Codes
+
+`0` prints a pass, exemption or help to stdout. A missing required fragment exits `1`. Git comparison or argument errors exit `2`. Failures go to stderr.
+
+---
+
+## `tools/validate/check_root_files.py`
+
+Check top-level entries against the repository allow-list.
+
+```bash
+python3 tools/validate/check_root_files.py
+```
+
+### Options
+
+`--root DIR` selects a different root. `-h, --help` prints usage.
+
+### Exit Codes
+
+`0` prints the entry count or help to stdout. Unexpected names are listed on stderr with exit `1`. Argument errors exit `2`.
+
+---
+
+## `tools/validate/check_source_links.py`
+
+Check source links in fixture fields and header comments over the network. Pass directories or individual TOML files to limit the scan. By default it scans all protocol packs.
+
+```bash
+python3 tools/validate/check_source_links.py --help
+```
+
+### Options
+
+- `--timeout SECONDS` defaults to 10. `--max-redirects COUNT` defaults to 5.
+- `--summary-file FILE` appends the Markdown report to a file (defaults to `GITHUB_STEP_SUMMARY` when set).
+- `-h, --help` prints usage without checking links.
+
+### Exit Codes
+
+`0` for help or no failed links, including inconclusive results. Failed links exit `1`. Invalid arguments, invalid roots or an explicit scan with no fixtures exit `2`. The table, counts and help go to stdout. Input errors and summary warnings go to stderr.
+
+---
+
+## `tools/ml-dsa-vectors`
+
+Use Cargo to verify the checked-in CAP-87 public test vectors without a seed.
+
+```bash
+cargo run --manifest-path tools/ml-dsa-vectors/Cargo.toml --bin verify -- tests/vectors/cap-0087
+```
+
+### Options
+
+- `--bin verify` checks the ML-DSA-44, ML-DSA-65 and ML-DSA-87 corpora.
+- `--bin canary-ml-dsa-vector-generator` writes all three JSON files. Follow the [generator instructions](../tools/ml-dsa-vectors/README.md) to set `ML_DSA_VECTOR_SEED_HEX` with a disposable test-only seed.
+- Both binaries take a directory after Cargo's `--` separator. The default is `tests/vectors/cap-0087`. Pass a fresh directory when generating examples to avoid overwriting the checked-in files.
+
+### Exit Codes
+
+Both binaries exit `0` on success and print progress to stdout. Generation or verification errors exit `1` with details on stderr.
 
 ---
 

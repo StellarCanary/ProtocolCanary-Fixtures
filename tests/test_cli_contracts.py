@@ -58,6 +58,16 @@ class CliContractTests(unittest.TestCase):
             ("tools/release/manifest.py", "tools/release/manifest.py"),
             ("tools/evidence/capture_live.py", "tools/evidence/capture_live.py"),
             ("tools/validate/validate.py", "tools/validate/validate.py"),
+            ("tools/catalogue/generate_html.py", "tools/catalogue/generate_html.py"),
+            ("tools/coverage/report.py", "tools/coverage/report.py"),
+            ("tools/evidence/freshness.py", "tools/evidence/freshness.py"),
+            ("tools/registry/check_all.py", "tools/registry/check_all.py"),
+            ("tools/release/changelog.py", "tools/release/changelog.py"),
+            ("tools/release/select_pack.py", "tools/release/select_pack.py"),
+            ("tools/scaffold/new_fixture.py", "tools/scaffold/new_fixture.py"),
+            ("tools/validate/check_changelog.py", "tools/validate/check_changelog.py"),
+            ("tools/validate/check_root_files.py", "tools/validate/check_root_files.py"),
+            ("tools/validate/check_source_links.py", "tools/validate/check_source_links.py"),
         ]
 
         for script, section in tools_with_help:
