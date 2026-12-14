@@ -2314,16 +2314,18 @@ def validate_directory(root: Path, seen_ids: dict[str, Path] | None = None) -> R
     check_portable_paths(root, report)
 
     # Collect pack members per CF-02 section 2 and enforce limits.
-    pack_members: set[Path] = set()
-    limit_plus_one = pack_limits.MAX_FILES + 1
+    toml_files = find_fixture_files(root)
+    # Discovery already counts the whole pack for the CLI summary. Reject
+    # oversized packs before parsing a partial (and misleading) subset.
+    if len(toml_files) > pack_limits.MAX_FILES:
+        report.error(
+            root,
+            f"{root} has {len(toml_files)} pack files, over the {pack_limits.MAX_FILES} file limit"
+            " from fixtures alone; fixture contents were not validated",
+        )
+        return report
 
-    toml_files: list[Path] = []
-    for path in find_fixture_files(root):
-        toml_files.append(path)
-        pack_members.add(path)
-        if len(toml_files) >= limit_plus_one:
-            break
-
+    pack_members = set(toml_files)
     for path in toml_files:
         try:
             rel = path.relative_to(root).as_posix()

@@ -1,0 +1,1 @@
+- Report the full fixture count when a pack exceeds the file limit before loading its contents.

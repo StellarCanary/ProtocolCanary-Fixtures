@@ -8,6 +8,8 @@ Approved under decision D-06:
 """
 from __future__ import annotations
 
+import io
+import json
 import shutil
 import sys
 import tempfile
@@ -198,6 +200,25 @@ class PackLimitsValidationTests(unittest.TestCase):
             self.assertIn("has 3 pack files, over the 2 file limit", count_errors[0].message)
         finally:
             pack_limits.MAX_FILES = original
+
+    def test_over_limit_json_counts_every_fixture_before_loading(self) -> None:
+        for i in range(5):
+            (self.root / f"f{i}.toml").write_text(
+                make_valid_fixture(f"p28-xdr-f{i}"), encoding="utf-8", newline="\n"
+            )
+
+        with (
+            mock.patch.object(pack_limits, "MAX_FILES", 2),
+            mock.patch.object(validate, "load_fixture", wraps=validate.load_fixture) as load,
+            mock.patch("sys.stdout", new_callable=io.StringIO) as stdout,
+        ):
+            self.assertEqual(validate.main(["--format", "json", str(self.root)]), 1)
+
+        result = json.loads(stdout.getvalue())
+        self.assertEqual(result["summary"]["fixtures"], 5)
+        self.assertEqual(len(result["errors"]), 1)
+        self.assertIn("has 5 pack files, over the 2 file limit", result["errors"][0]["message"])
+        load.assert_not_called()
 
     def test_total_size_limit_injected(self) -> None:
         original = pack_limits.MAX_TOTAL_BYTES
