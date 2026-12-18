@@ -226,6 +226,14 @@ def resolve_endpoint(endpoint: str | None, local_endpoint: str | None) -> Endpoi
             raise CaptureError(
                 f"a local endpoint must use http:// on the loopback interface, got {local_endpoint!r}"
             )
+        if parts.username is not None or parts.password is not None:
+            raise CaptureError(
+                f"a local endpoint must not include credentials, got {local_endpoint!r}"
+            )
+        if parts.query or parts.fragment:
+            raise CaptureError(
+                f"a local endpoint must not include a query string or fragment, got {local_endpoint!r}"
+            )
         if host not in LOOPBACK_HOSTS:
             raise CaptureError(
                 f"a local endpoint must be a loopback address "
@@ -292,8 +300,11 @@ def capture_method(url: str, method: str, request_id: int, timeout: float) -> di
                 if remaining <= 0:
                     raise TimeoutError
                 # Bound each blocking socket read by the remaining overall time.
-                if hasattr(response, "fp") and response.fp is not None:
-                    response.fp.raw._sock.settimeout(remaining)
+                fp = getattr(response, "fp", None)
+                raw = getattr(fp, "raw", None)
+                sock = getattr(raw, "_sock", None)
+                if sock is not None and hasattr(sock, "settimeout"):
+                    sock.settimeout(remaining)
                 chunk = response.read(min(64 * 1024, MAX_RESPONSE_BYTES + 1 - size))
                 if not chunk:
                     break

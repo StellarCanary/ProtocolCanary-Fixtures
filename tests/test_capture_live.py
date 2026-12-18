@@ -678,6 +678,38 @@ class CaptureLiveUnitTests(unittest.TestCase):
             capture_live.resolve_endpoint(None, "http://[2001:db8::1]:8099")
         with self.assertRaises(capture_live.CaptureError):
             capture_live.resolve_endpoint(None, "not a url")
+        for bad in (
+            "http://user:pass@127.0.0.1:8099",
+            "http://user@127.0.0.1:8099",
+            "http://127.0.0.1:8099/?token=secret",
+            "http://127.0.0.1:8099/#frag",
+        ):
+            with self.subTest(local_endpoint=bad):
+                with self.assertRaises(capture_live.CaptureError):
+                    capture_live.resolve_endpoint(None, bad)
+
+    def test_capture_method_handles_response_without_private_sock(self) -> None:
+        payload = json.dumps({"jsonrpc": "2.0", "id": 1, "result": {"ok": True}}).encode("utf-8")
+
+        class _FakeResponse:
+            def __init__(self) -> None:
+                self.fp = object()
+                self._buf = io.BytesIO(payload)
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_args):
+                return False
+
+            def read(self, n: int = -1) -> bytes:
+                return self._buf.read(n)
+
+        with mock.patch.object(
+            capture_live.urllib.request, "urlopen", return_value=_FakeResponse()
+        ):
+            result = capture_live.capture_method("http://127.0.0.1:8099", "getNetwork", 1, 2.0)
+        self.assertEqual(result, {"ok": True})
 
     def test_the_version_of_the_verifier_is_the_commit_or_unknown(self) -> None:
         revision = capture_live.git_revision(REPO_ROOT)
