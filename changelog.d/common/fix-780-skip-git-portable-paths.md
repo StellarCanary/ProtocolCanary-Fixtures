@@ -1,0 +1,1 @@
+- Skip paths inside `.git/` directories in `check_portable_paths`, so repository metadata is not reported as non-portable pack content (#780).

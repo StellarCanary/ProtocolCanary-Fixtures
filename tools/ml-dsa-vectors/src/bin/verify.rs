@@ -113,9 +113,9 @@ fn verify_corpus<P: MlDsaParams>(
     if corpus.source_reference.trim().is_empty() {
         return Err(format!("{filename}: missing sourceReference"));
     }
-    if corpus.vectors.len() != 8 {
+    if corpus.vectors.len() != 9 {
         return Err(format!(
-            "{filename}: expected 8 vectors, got {}",
+            "{filename}: expected 9 vectors, got {}",
             corpus.vectors.len()
         ));
     }
@@ -145,9 +145,9 @@ fn verify_corpus<P: MlDsaParams>(
         }
     }
 
-    if valid_count != 3 || invalid_count != 5 {
+    if valid_count != 4 || invalid_count != 5 {
         return Err(format!(
-            "{filename}: expected 3 valid and 5 invalid vectors, got {valid_count} valid and {invalid_count} invalid"
+            "{filename}: expected 4 valid and 5 invalid vectors, got {valid_count} valid and {invalid_count} invalid"
         ));
     }
 
@@ -230,15 +230,15 @@ mod tests {
         if dir.exists() {
             assert_eq!(
                 verify_corpus::<MlDsa44>(&dir, "ml-dsa-44.json", "ML-DSA-44", 1312, 2420).unwrap(),
-                8
+                9
             );
             assert_eq!(
                 verify_corpus::<MlDsa65>(&dir, "ml-dsa-65.json", "ML-DSA-65", 1952, 3309).unwrap(),
-                8
+                9
             );
             assert_eq!(
                 verify_corpus::<MlDsa87>(&dir, "ml-dsa-87.json", "ML-DSA-87", 2592, 4627).unwrap(),
-                8
+                9
             );
         }
     }

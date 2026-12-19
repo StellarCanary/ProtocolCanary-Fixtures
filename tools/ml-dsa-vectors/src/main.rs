@@ -75,6 +75,14 @@ fn generate<P: MlDsaParams>(
     if !verifying_key.verify_with_context(MESSAGE, CONTEXT, &signature) {
         return Err(format!("{algorithm}: self-verification failed"));
     }
+    let empty_message_signature = expanded
+        .sign_deterministic(&[], CONTEXT)
+        .map_err(|_| format!("{algorithm}: empty-message signing failed"))?;
+    if !verifying_key.verify_with_context(&[], CONTEXT, &empty_message_signature) {
+        return Err(format!(
+            "{algorithm}: empty-message self-verification failed"
+        ));
+    }
     let max_context = vec![0xabu8; 255];
     let max_context_signature = expanded
         .sign_deterministic(MESSAGE, &max_context)
@@ -111,7 +119,8 @@ fn generate<P: MlDsaParams>(
 
     let overlong_context = vec![0xabu8; 256];
     let corrupted_signature_object = Signature::<P>::try_from(corrupted_signature.as_slice()).ok();
-    if verifying_key.verify_with_context(&wrong_message, CONTEXT, &signature)
+    if verifying_key.verify_with_context(MESSAGE, CONTEXT, &empty_message_signature)
+        || verifying_key.verify_with_context(&wrong_message, CONTEXT, &signature)
         || verifying_key.verify_with_context(MESSAGE, &wrong_context, &signature)
         || alternate_verifying_key.verify_with_context(MESSAGE, CONTEXT, &signature)
         || corrupted_signature_object
@@ -142,6 +151,15 @@ fn generate<P: MlDsaParams>(
             public_key_hex: hex::encode(&public_key),
             expected_valid: true,
             rationale: "Valid deterministic signature for the exact message and context.",
+        },
+        Vector {
+            id: format!("{}-valid-empty-message", parameter_set.to_lowercase()),
+            message_hex: String::new(),
+            context_hex: hex::encode(CONTEXT),
+            signature_hex: hex::encode(empty_message_signature.encode()),
+            public_key_hex: hex::encode(&public_key),
+            expected_valid: true,
+            rationale: "Valid deterministic signature over an empty message.",
         },
         Vector {
             id: format!("{}-valid-max-context", parameter_set.to_lowercase()),

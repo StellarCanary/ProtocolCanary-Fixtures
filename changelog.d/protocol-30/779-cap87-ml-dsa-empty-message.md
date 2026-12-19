@@ -1,0 +1,1 @@
+- Add an empty-message (`messageHex: ''`) positive ML-DSA-44/65/87 vector to the CAP-87 generator and corpus, verified seed-free by `verify.rs` (#779). The corpus was regenerated with a fresh disposable test-only seed, so public keys and signatures rotate while vector IDs stay stable.

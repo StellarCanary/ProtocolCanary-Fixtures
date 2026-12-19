@@ -28,8 +28,8 @@ def validate_corpus_data(data: dict, expected_alg: str, pk_bytes: int, sig_bytes
         raise ValueError("missing https sourceReference")
 
     vectors = data.get("vectors")
-    if not isinstance(vectors, list) or len(vectors) != 8:
-        raise ValueError(f"expected 8 vectors, got {type(vectors)} len={len(vectors or [])}")
+    if not isinstance(vectors, list) or len(vectors) != 9:
+        raise ValueError(f"expected 9 vectors, got {type(vectors)} len={len(vectors or [])}")
 
     valid_count = 0
     invalid_count = 0
@@ -51,8 +51,8 @@ def validate_corpus_data(data: dict, expected_alg: str, pk_bytes: int, sig_bytes
             raise ValueError(f"{vid}: expected {pk_bytes} pk bytes, got {len(pk)}")
         if len(sig) != sig_bytes:
             raise ValueError(f"{vid}: expected {sig_bytes} sig bytes, got {len(sig)}")
-        if not msg:
-            raise ValueError(f"{vid}: messageHex must be non-empty")
+        if not msg and not vid.endswith("-valid-empty-message"):
+            raise ValueError(f"{vid}: only the empty-message vector may have empty messageHex")
         if entry["expectedValid"]:
             valid_count += 1
             if len(ctx) > 255:
@@ -60,13 +60,20 @@ def validate_corpus_data(data: dict, expected_alg: str, pk_bytes: int, sig_bytes
         else:
             invalid_count += 1
 
-    if valid_count != 3 or invalid_count != 5:
-        raise ValueError(f"expected 3 valid and 5 negative cases, got {valid_count}/{invalid_count}")
+    if valid_count != 4 or invalid_count != 5:
+        raise ValueError(f"expected 4 valid and 5 negative cases, got {valid_count}/{invalid_count}")
 
     prefix = expected_alg.lower()
     base = by_id[f"{prefix}-valid-context"]
     if len(bytes.fromhex(by_id[f"{prefix}-valid-empty-context"]["contextHex"])) != 0:
         raise ValueError("valid-empty-context must have 0-byte context")
+    empty_message = by_id[f"{prefix}-valid-empty-message"]
+    if empty_message["messageHex"] != "" or not empty_message["expectedValid"]:
+        raise ValueError("valid-empty-message must be a valid vector with empty messageHex")
+    if empty_message["contextHex"] != base["contextHex"]:
+        raise ValueError("valid-empty-message must reuse the valid-context context")
+    if empty_message["signatureHex"] == base["signatureHex"]:
+        raise ValueError("valid-empty-message signature must differ from valid-context")
     if len(bytes.fromhex(by_id[f"{prefix}-valid-max-context"]["contextHex"])) != 255:
         raise ValueError("valid-max-context must have 255-byte context")
     if len(bytes.fromhex(by_id[f"{prefix}-context-too-long"]["contextHex"])) != 256:

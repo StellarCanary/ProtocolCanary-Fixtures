@@ -2289,13 +2289,40 @@ def check_portable_paths(root: Path, report: Report) -> None:
     """
     for path in sorted(root.rglob("*")):
         try:
-            relative = path.relative_to(root).as_posix()
+            relative_path = path.relative_to(root)
         except ValueError:  # pragma: no cover - rglob only yields descendants
             continue
+        if ".git" in relative_path.parts:
+            continue
+        relative = relative_path.as_posix()
         try:
             portable_names.check_path(relative)
         except portable_names.PortableNameError as error:
             report.error(path, f"non-portable file name: {error}")
+
+
+def check_symlinks(root: Path, report: Report) -> None:
+    """Reject symlinks (and Windows junctions on Python 3.12+) in a pack.
+
+    A pack must be self-contained regular files: a symlink can point outside
+    the pack, change meaning between checkout and archive extraction, or
+    duplicate content under a second name. Paths inside ``.git/`` are
+    repository metadata, not pack content, and are skipped.
+    """
+    for path in sorted(root.rglob("*")):
+        try:
+            relative_path = path.relative_to(root)
+        except ValueError:  # pragma: no cover - rglob only yields descendants
+            continue
+        if ".git" in relative_path.parts:
+            continue
+        is_junction = getattr(path, "is_junction", None)
+        if path.is_symlink() or (is_junction is not None and is_junction()):
+            report.error(
+                path,
+                "symlinks and junctions are not allowed inside a fixture pack: "
+                f"{relative_path.as_posix()}",
+            )
 
 
 def validate_directory(root: Path, seen_ids: dict[str, Path] | None = None) -> Report:
@@ -2311,6 +2338,7 @@ def validate_directory(root: Path, seen_ids: dict[str, Path] | None = None) -> R
     """
     report = Report()
     fixtures: list[Fixture] = []
+    check_symlinks(root, report)
     check_portable_paths(root, report)
 
     # Collect pack members per CF-02 section 2 and enforce limits.

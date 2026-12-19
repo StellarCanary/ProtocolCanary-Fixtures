@@ -30,7 +30,7 @@ From the repository root, with Rust/Cargo installed:
 
 ```bash
 export ML_DSA_VECTOR_SEED_HEX="$(python3 -c 'import secrets; print(secrets.token_hex(32))')"
-cargo run --manifest-path tools/ml-dsa-vectors/Cargo.toml -- tests/vectors/cap-0087
+cargo run --manifest-path tools/ml-dsa-vectors/Cargo.toml --bin canary-ml-dsa-vector-generator -- tests/vectors/cap-0087
 unset ML_DSA_VECTOR_SEED_HEX
 ```
 
@@ -57,10 +57,10 @@ python3 -m unittest tests/test_cap87_ml_dsa_vectors.py
 
 ## Vector cases
 
-Each parameter set includes valid message/context verification, a 255-byte
-context boundary case, and negative cases for a changed message, changed
-context, mismatched public key, corrupted signature and a context longer than
-255 bytes.
+Each parameter set includes valid message/context verification, an
+empty-message (`messageHex: ''`) positive case, a 255-byte context boundary
+case, and negative cases for a changed message, changed context, mismatched
+public key, corrupted signature and a context longer than 255 bytes.
 
 The corpus is local/offline cryptographic test data. It is not evidence that a
 live Stellar network endpoint supports CAP-87.

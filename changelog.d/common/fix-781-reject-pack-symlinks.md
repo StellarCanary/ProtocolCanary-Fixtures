@@ -1,0 +1,1 @@
+- Reject symlinks (and Windows junctions on Python 3.12+) inside pack directories during `validate_directory` (#781).
