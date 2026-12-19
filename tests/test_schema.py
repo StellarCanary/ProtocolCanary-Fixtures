@@ -245,6 +245,40 @@ class MinimalFixtureSchemaTests(unittest.TestCase):
         self.assertTrue(problems)
         self.assertTrue(any("property 'protocol'" in problem for problem in problems))
 
+    def test_protocol_is_bounded_to_the_signed_64_bit_range(self) -> None:
+        limit = 2**63 - 1
+        self.assertEqual(fixture_schema_errors(dict(self.MINIMAL, protocol=limit)), [])
+        for bad in (limit + 1, 2**64):
+            with self.subTest(protocol=bad):
+                problems = fixture_schema_errors(dict(self.MINIMAL, protocol=bad))
+                self.assertTrue(problems)
+                self.assertTrue(any("property 'protocol'" in p for p in problems), problems)
+
+    def test_sequence_number_is_bounded_to_the_signed_64_bit_range(self) -> None:
+        low, high = -(2**63), 2**63 - 1
+        for value in (low, high):
+            with self.subTest(value=value):
+                self.assertEqual(
+                    fixture_schema_errors(dict(self.MINIMAL, sequence_number=value)), []
+                )
+        for bad in (low - 1, high + 1):
+            with self.subTest(value=bad):
+                problems = fixture_schema_errors(dict(self.MINIMAL, sequence_number=bad))
+                self.assertTrue(problems)
+                self.assertTrue(
+                    any("property 'sequence_number'" in p for p in problems), problems
+                )
+        # The soroban conditional block carries the same bound.
+        schema = load_fixture_schema()
+        blocks = [
+            block for block in schema["allOf"]
+            if block.get("then", {}).get("properties", {}).get("sequence_number")
+        ]
+        self.assertEqual(len(blocks), 1)
+        prop = blocks[0]["then"]["properties"]["sequence_number"]
+        self.assertEqual(prop["minimum"], low)
+        self.assertEqual(prop["maximum"], high)
+
     def test_an_unknown_top_level_field_is_rejected(self) -> None:
         problems = fixture_schema_errors(dict(self.MINIMAL, surprise=True))
         self.assertTrue(problems)

@@ -1,0 +1,1 @@
+- Bound `protocol` and `sequence_number` to the signed 64-bit integer range in `schemas/fixture-v1.schema.json` (top-level and soroban-block `sequence_number`), so out-of-i64 values are rejected (#751).

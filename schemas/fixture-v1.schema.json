@@ -30,7 +30,8 @@
     "protocol": {
       "type": "integer",
       "minimum": 1,
-      "description": "The Stellar protocol version this fixture targets. A run whose --protocol does not match is skipped, not failed."
+      "maximum": 9223372036854775807,
+      "description": "The Stellar protocol version this fixture targets. A run whose --protocol does not match is skipped, not failed. Bounded to the signed 64-bit integer range the engine's TOML parser accepts."
     },
     "surface": {
       "type": "string",
@@ -86,7 +87,11 @@
     "source_account": { "type": "string" },
     "contract_id": { "type": "string" },
     "function": { "type": "string" },
-    "sequence_number": { "type": "integer" },
+    "sequence_number": {
+      "type": "integer",
+      "minimum": -9223372036854775808,
+      "maximum": 9223372036854775807
+    },
     "args": { "type": "array" },
     "expect": { "type": "object" }
   },
@@ -286,7 +291,11 @@
           "source_account": { "type": "string", "minLength": 1 },
           "contract_id": { "type": "string", "minLength": 1 },
           "function": { "type": "string", "minLength": 1 },
-          "sequence_number": { "type": "integer" },
+          "sequence_number": {
+            "type": "integer",
+            "minimum": -9223372036854775808,
+            "maximum": 9223372036854775807
+          },
           "args": {
             "type": "array",
             "description": "Optional, ordered ScVal arguments. Each entry is a { kind, value } table parsed by canary-soroban's parse_arg_at; an empty array is valid.",
