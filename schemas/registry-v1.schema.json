@@ -42,10 +42,26 @@
               }
             }
           },
-          "sourceReference": {"type": "string", "minLength": 1},
+          "sourceReference": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048,
+            "pattern": "^(CAP-[0-9]{4}|https://[^\\s/?#@]+/[^\\s]+)$",
+            "description": "An authoritative upstream reference: a CAP identifier such as CAP-0083, or an absolute https:// URL. Mirrors source_reference in fixture-v1.schema.json."
+          },
           "requiredCapabilities": {
             "type": "array",
-            "items": {"type": "string", "minLength": 1}
+            "items": {
+              "type": "string",
+              "enum": [
+                "soroban-contract",
+                "rpc-client",
+                "stellar-sdk-dependency",
+                "wasm-artifact",
+                "raw-ledger-access"
+              ]
+            },
+            "description": "kebab-case canary_core::Capability values; mirrors required_capabilities in fixture-v1.schema.json."
           }
         }
       }

@@ -20,6 +20,11 @@ SCHEMA = json.loads((REPO_ROOT / "schemas" / "registry-v1.schema.json").read_tex
 _SHA = re.compile(r"^[0-9a-f]{64}$")
 _DIGEST = re.compile(r"^sha256:[0-9a-f]{64}$")
 _SURFACES = ("xdr", "rpc", "soroban")
+_SOURCE_REF = re.compile(r"^(CAP-[0-9]{4}|https://[^\s/?#@]+/[^\s]+)$")
+_CAPABILITIES = json.loads(
+    (REPO_ROOT / "tests" / "fixtures" / "capabilities.json").read_text()
+)["required_capabilities"]
+_CAPABILITY_SET = frozenset(_CAPABILITIES)
 _TOP_FIELDS = set(SCHEMA["properties"])
 _ENTRY_FIELDS = set(SCHEMA["properties"]["fixtures"]["items"]["properties"])
 _PAYLOAD_FIELDS = {"path", "sha256"}
@@ -59,12 +64,18 @@ def check_manifest(record: dict) -> None:
             assert isinstance(payload.get("path"), str) and payload["path"]
             assert _SHA.match(payload.get("sha256", ""))
         if "sourceReference" in entry:
-            assert isinstance(entry["sourceReference"], str) and entry["sourceReference"]
+            ref = entry["sourceReference"]
+            assert isinstance(ref, str) and ref, "sourceReference must be a non-empty string"
+            assert len(ref) <= 2048, "sourceReference is too long"
+            assert _SOURCE_REF.fullmatch(ref), (
+                "sourceReference must be a CAP identifier or an absolute https URL"
+            )
         if "requiredCapabilities" in entry:
             assert isinstance(entry["requiredCapabilities"], list)
-            assert all(
-                isinstance(c, str) and c for c in entry["requiredCapabilities"]
-            )
+            for capability in entry["requiredCapabilities"]:
+                assert capability in _CAPABILITY_SET, (
+                    f"unknown capability: {capability!r}"
+                )
     assert _DIGEST.match(record.get("packDigest", "")), "packDigest must be sha256:<64hex>"
 
 
@@ -156,6 +167,54 @@ class RegistrySchemaTest(unittest.TestCase):
         record["fixtures"].append(dup)
         with self.assertRaisesRegex(AssertionError, "duplicate fixture id"):
             check_manifest(record)
+
+    def test_source_reference_accepts_cap_and_https_urls(self) -> None:
+        for ref in (
+            "CAP-0083",
+            "https://github.com/stellar/stellar-protocol/blob/main/core/cap-0083.md",
+        ):
+            with self.subTest(ref=ref):
+                record = copy.deepcopy(MANIFEST)
+                record["fixtures"][0]["sourceReference"] = ref
+                check_manifest(record)
+
+    def test_invalid_source_references_rejected(self) -> None:
+        for ref in (
+            "",
+            "CAP-83",
+            "cap-0083",
+            "http://example.org/cap.md",
+            "https://",
+            "https://example.org",
+            "https://example.org/a b",
+            "https://example.org/" + "a" * 2040,
+            42,
+        ):
+            with self.subTest(ref=ref):
+                record = copy.deepcopy(MANIFEST)
+                record["fixtures"][0]["sourceReference"] = ref
+                with self.assertRaises(_VIOLATION):
+                    check_manifest(record)
+
+    def test_required_capabilities_must_use_the_canonical_vocabulary(self) -> None:
+        record = copy.deepcopy(MANIFEST)
+        record["fixtures"][0]["requiredCapabilities"] = []
+        check_manifest(record)
+        record = copy.deepcopy(MANIFEST)
+        record["fixtures"][0]["requiredCapabilities"] = list(_CAPABILITIES)
+        check_manifest(record)
+        for bad in (["not-a-capability"], [""], ["RPC-CLIENT"], [1], "rpc-client"):
+            with self.subTest(value=bad):
+                record = copy.deepcopy(MANIFEST)
+                record["fixtures"][0]["requiredCapabilities"] = bad
+                with self.assertRaises(_VIOLATION):
+                    check_manifest(record)
+
+    def test_schema_declares_the_tightened_constraints(self) -> None:
+        properties = SCHEMA["properties"]["fixtures"]["items"]["properties"]
+        self.assertEqual(properties["requiredCapabilities"]["items"]["enum"], _CAPABILITIES)
+        self.assertEqual(properties["sourceReference"]["maxLength"], 2048)
+        self.assertEqual(properties["sourceReference"]["pattern"], _SOURCE_REF.pattern)
 
 
 if __name__ == "__main__":

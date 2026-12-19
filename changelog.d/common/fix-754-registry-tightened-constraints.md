@@ -1,0 +1,1 @@
+- Tighten `sourceReference` and `requiredCapabilities` constraints in `schemas/registry-v1.schema.json`: source references must be a CAP identifier or an absolute https:// URL (max 2048 chars), and required capabilities must use the canonical capability enum (#754).
