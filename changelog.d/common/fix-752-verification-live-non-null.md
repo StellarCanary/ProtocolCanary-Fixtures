@@ -1,0 +1,1 @@
+- Require non-null `network` (object) and `endpointHost` (string) for live verification methods in `schemas/verification-v1.schema.json`; offline records keep their optional or null behavior (#752).

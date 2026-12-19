@@ -61,9 +61,15 @@
   },
   "allOf": [
     {
-      "description": "Live methods require network evidence; offline methods leave network, endpointHost and evidenceRef optional or null (see their type declarations).",
+      "description": "Live methods require a non-null network object and endpointHost string; offline methods leave network, endpointHost and evidenceRef optional or null (see their type declarations).",
       "if": {"properties": {"method": {"enum": ["live-read-only", "live-simulation"]}}},
-      "then": {"required": ["network", "endpointHost"]}
+      "then": {
+        "required": ["network", "endpointHost"],
+        "properties": {
+          "network": {"type": "object"},
+          "endpointHost": {"type": "string"}
+        }
+      }
     }
   ]
 }
