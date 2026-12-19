@@ -1,0 +1,1 @@
+- Enforce an explicit UTC RFC 3339 pattern on `checkedAt` in `schemas/verification-v1.schema.json`, with an optional fractional-second part and a required trailing `Z` (#753).
