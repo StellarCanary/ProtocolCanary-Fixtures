@@ -1,0 +1,1 @@
+- Protocol 30 `LedgerCloseMeta` V0, V1 and V2 XDR fixtures carrying CAP-88 values, with independent codec support; structural only (#696).

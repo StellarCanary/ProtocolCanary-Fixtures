@@ -2676,7 +2676,7 @@ class SchemaSyncTests(unittest.TestCase):
 
     def test_schema_lists_every_validator_xdr_type_in_the_same_order(self) -> None:
         # F-050: the validator's set and the schema's enum must name exactly
-        # the same five types, in the order decoder.rs lists them.
+        # the same seven types, in the order decoder.rs lists them.
         block = schema_sync.surface_block(self.schema, "xdr")
         assert block is not None
         self.assertEqual(
@@ -2687,6 +2687,8 @@ class SchemaSyncTests(unittest.TestCase):
                 "ScVal",
                 "TransactionEnvelope",
                 "LedgerEntry",
+                "LedgerHeader",
+                "LedgerCloseMeta",
             ],
         )
         self.assertEqual(

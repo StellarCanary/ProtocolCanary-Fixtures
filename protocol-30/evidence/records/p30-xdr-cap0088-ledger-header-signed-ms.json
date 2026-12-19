@@ -1,0 +1,13 @@
+{
+  "verificationVersion": 1,
+  "fixtureId": "p30-xdr-cap0088-ledger-header-signed-ms",
+  "fixtureSha256": "2e18f3fe2ccd69e1d6a58172e46cf06f3d421108da25810a7bf0a91a9c4901a4",
+  "method": "structural",
+  "checkedAt": "2026-12-19T20:38:15Z",
+  "verifier": {
+    "name": "protocolcanary-fixtures-validate",
+    "version": "4fb3ef59788fb10672e86c017770a313406e93d3"
+  },
+  "outcome": "matched",
+  "evidenceRef": null
+}

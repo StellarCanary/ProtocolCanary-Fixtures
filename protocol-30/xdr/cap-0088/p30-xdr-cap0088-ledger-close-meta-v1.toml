@@ -1,0 +1,23 @@
+# Encoded by the official stellar-xdr 30.0.0 Rust types: LedgerCloseMeta
+# V1 with ext v1 with empty transaction and processing lists and a header
+# using STELLAR_VALUE_EMPTY_TX_SET_MS.
+#
+# The node id, signature and hashes are deterministic sentinels. They are not
+# cryptographically verified and do not represent a real ledger or a valid
+# consensus vote. This fixture proves XDR structure only, not consensus
+# validity or complete Protocol 30 compatibility.
+#
+# CAP-88: https://github.com/stellar/stellar-protocol/blob/1ae39233055a0fb94bb737650a39ede8d77d924c/core/cap-0088.md
+# Type layout at stellar/rs-stellar-xdr tag v30.0.0:
+# https://github.com/stellar/rs-stellar-xdr/blob/v30.0.0/src/generated/ledger_close_meta.rs
+
+id = "p30-xdr-cap0088-ledger-close-meta-v1"
+protocol = 30
+surface = "xdr"
+category = "cap-0088"
+description = "LedgerCloseMeta V1 carrying STELLAR_VALUE_EMPTY_TX_SET_MS round-trips byte-for-byte"
+source_reference = "https://github.com/stellar/stellar-protocol/blob/1ae39233055a0fb94bb737650a39ede8d77d924c/core/cap-0088.md"
+
+type = "LedgerCloseMeta"
+kind = "roundtrip"
+value_base64 = "AAAAAQAAAAEAAAAAAAAAAAAACACZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmQAAAB5ERERERERERERERERERERERERERERERERERERERERERAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGVT8XsAAAAAAAAABAAAAYvP50pAMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzNERERERERERERERERERERERERERERERERERERERERERAAAAB4AAAAAZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmYAAABAVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVSIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIid3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3cAPQkAAAAA6NSlEAAAAAAAAAAwOQAAAAAAAAAAAAAAYwAAAGQATEtAAAAD6IGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKDg4ODg4ODg4ODg4ODg4ODg4ODg4ODg4ODg4ODg4ODg4SEhISEhISEhISEhISEhISEhISEhISEhISEhISEhISEAAAAAAAAAAAAAAABREREREREREREREREREREREREREREREREREREREREREQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAA=="

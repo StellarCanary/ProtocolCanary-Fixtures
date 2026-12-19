@@ -1,0 +1,13 @@
+{
+  "verificationVersion": 1,
+  "fixtureId": "p30-xdr-cap0088-ledger-close-meta-v1",
+  "fixtureSha256": "4f2e1835086e368b5d2f13b8761c72430688e7c7429cd8a9793c29a6c9f3dc5d",
+  "method": "structural",
+  "checkedAt": "2026-12-19T20:38:15Z",
+  "verifier": {
+    "name": "protocolcanary-fixtures-validate",
+    "version": "4fb3ef59788fb10672e86c017770a313406e93d3"
+  },
+  "outcome": "matched",
+  "evidenceRef": null
+}

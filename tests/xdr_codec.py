@@ -190,6 +190,35 @@ class StellarValue:
 
 
 # ContractExecutableType
+@dataclass
+class LedgerHeader:
+    ledger_version: int
+    previous_ledger_hash: bytes
+    scp_value: StellarValue
+    tx_set_result_hash: bytes
+    bucket_list_hash: bytes
+    ledger_seq: int
+    total_coins: int
+    fee_pool: int
+    inflation_seq: int
+    id_pool: int
+    base_fee: int
+    base_reserve: int
+    max_tx_set_size: int
+    skip_list: list
+
+
+@dataclass
+class LedgerCloseMeta:
+    version: int
+    ext_version: int
+    soroban_fee_write1_kb: int | None
+    header_hash: bytes
+    header: LedgerHeader
+    tx_set_previous_ledger_hash: bytes
+    total_byte_size_of_live_soroban_state: int | None
+
+
 CONTRACT_EXECUTABLE_WASM = 0
 CONTRACT_EXECUTABLE_STELLAR_ASSET = 1
 CONTRACT_EXECUTABLE_EXTERNAL_REF = 2
@@ -1451,6 +1480,12 @@ def _encode_fee_bump_transaction_envelope(
 
 def decode_stellar_value(raw: bytes) -> StellarValue:
     reader = XdrReader(raw)
+    value = _read_stellar_value(reader)
+    reader.assert_eof()
+    return value
+
+
+def _read_stellar_value(reader: XdrReader) -> StellarValue:
     tx_set_hash = reader.read_fixed_opaque(32)
     close_time = reader.read_uint64()
 
@@ -1504,7 +1539,6 @@ def decode_stellar_value(raw: bytes) -> StellarValue:
     else:
         raise XdrCodecError(f"unknown StellarValueType discriminant: {ext_type}")
 
-    reader.assert_eof()
     return StellarValue(
         tx_set_hash=tx_set_hash,
         close_time=close_time,
@@ -1515,6 +1549,11 @@ def decode_stellar_value(raw: bytes) -> StellarValue:
 
 def encode_stellar_value(val: StellarValue) -> bytes:
     writer = XdrWriter()
+    _write_stellar_value(writer, val)
+    return writer.to_bytes()
+
+
+def _write_stellar_value(writer: XdrWriter, val: StellarValue) -> None:
     if len(val.tx_set_hash) != 32:
         raise XdrCodecError(f"txSetHash must be 32 bytes, got {len(val.tx_set_hash)}")
     writer.write_fixed_opaque(val.tx_set_hash)
@@ -1581,6 +1620,148 @@ def encode_stellar_value(val: StellarValue) -> bytes:
     else:
         raise XdrCodecError(f"unknown StellarValueType discriminant: {val.ext.ext_type}")
 
+
+# ------------------------------------ LedgerHeader and LedgerCloseMeta Codec
+# Layouts: stellar-xdr v30.0.0. shortcut: only header ext v0 and empty
+# transaction, processing, upgrade, SCP and eviction lists are supported and
+# anything else is rejected; extend when a fixture needs them.
+
+_HASH_FIELDS_AFTER_VALUE = ("tx_set_result_hash", "bucket_list_hash")
+_HEADER_SCALARS = (
+    ("ledger_seq", "uint32"),
+    ("total_coins", "int64"),
+    ("fee_pool", "int64"),
+    ("inflation_seq", "uint32"),
+    ("id_pool", "uint64"),
+    ("base_fee", "uint32"),
+    ("base_reserve", "uint32"),
+    ("max_tx_set_size", "uint32"),
+)
+
+
+def _expect_zero(reader: XdrReader, what: str) -> None:
+    value = reader.read_uint32()
+    if value != 0:
+        raise XdrCodecError(f"unsupported {what}: {value}")
+
+
+def _read_hash(reader: XdrReader) -> bytes:
+    return reader.read_fixed_opaque(32)
+
+
+def _write_hash(writer: XdrWriter, value: bytes, name: str) -> None:
+    if len(value) != 32:
+        raise XdrCodecError(f"{name} must be 32 bytes, got {len(value)}")
+    writer.write_fixed_opaque(value)
+
+
+def _read_ledger_header(reader: XdrReader) -> LedgerHeader:
+    fields: dict[str, Any] = {
+        "ledger_version": reader.read_uint32(),
+        "previous_ledger_hash": _read_hash(reader),
+        "scp_value": _read_stellar_value(reader),
+    }
+    for name in _HASH_FIELDS_AFTER_VALUE:
+        fields[name] = _read_hash(reader)
+    for name, kind in _HEADER_SCALARS:
+        fields[name] = getattr(reader, f"read_{kind}")()
+    fields["skip_list"] = [_read_hash(reader) for _ in range(4)]
+    _expect_zero(reader, "LedgerHeader extension")
+    return LedgerHeader(**fields)
+
+
+def _write_ledger_header(writer: XdrWriter, header: LedgerHeader) -> None:
+    writer.write_uint32(header.ledger_version)
+    _write_hash(writer, header.previous_ledger_hash, "previousLedgerHash")
+    _write_stellar_value(writer, header.scp_value)
+    for name in _HASH_FIELDS_AFTER_VALUE:
+        _write_hash(writer, getattr(header, name), name)
+    for name, kind in _HEADER_SCALARS:
+        getattr(writer, f"write_{kind}")(getattr(header, name))
+    if len(header.skip_list) != 4:
+        raise XdrCodecError("skipList must hold exactly 4 hashes")
+    for entry in header.skip_list:
+        _write_hash(writer, entry, "skipList entry")
+    writer.write_uint32(0)
+
+
+def decode_ledger_header(raw: bytes) -> LedgerHeader:
+    reader = XdrReader(raw)
+    header = _read_ledger_header(reader)
+    reader.assert_eof()
+    return header
+
+
+def encode_ledger_header(header: LedgerHeader) -> bytes:
+    writer = XdrWriter()
+    _write_ledger_header(writer, header)
+    return writer.to_bytes()
+
+
+def decode_ledger_close_meta(raw: bytes) -> LedgerCloseMeta:
+    reader = XdrReader(raw)
+    version = reader.read_uint32()
+    if version not in (0, 1, 2):
+        raise XdrCodecError(f"unknown LedgerCloseMeta version: {version}")
+    ext_version, fee = 0, None
+    if version:
+        ext_version = reader.read_uint32()
+        if ext_version == 1:
+            _expect_zero(reader, "LedgerCloseMetaExtV1 extension point")
+            fee = reader.read_int64()
+        elif ext_version != 0:
+            raise XdrCodecError(f"unknown LedgerCloseMetaExt: {ext_version}")
+    header_hash = _read_hash(reader)
+    header = _read_ledger_header(reader)
+    _expect_zero(reader, "LedgerHeaderHistoryEntry extension")
+    if version:
+        tx_set_version = reader.read_uint32()
+        if tx_set_version != 1:
+            raise XdrCodecError(f"unknown GeneralizedTransactionSet: {tx_set_version}")
+    previous_ledger_hash = _read_hash(reader)
+    for name in ("transactions/phases", "txProcessing", "upgradesProcessing", "scpInfo"):
+        _expect_zero(reader, f"non-empty {name}")
+    soroban_state_size = None
+    if version:
+        soroban_state_size = reader.read_uint64()
+        _expect_zero(reader, "non-empty evictedKeys")
+        if version == 1:
+            _expect_zero(reader, "non-empty unused")
+    reader.assert_eof()
+    return LedgerCloseMeta(
+        version=version,
+        ext_version=ext_version,
+        soroban_fee_write1_kb=fee,
+        header_hash=header_hash,
+        header=header,
+        tx_set_previous_ledger_hash=previous_ledger_hash,
+        total_byte_size_of_live_soroban_state=soroban_state_size,
+    )
+
+
+def encode_ledger_close_meta(meta: LedgerCloseMeta) -> bytes:
+    if meta.version not in (0, 1, 2) or meta.ext_version not in (0, 1):
+        raise XdrCodecError("unknown LedgerCloseMeta version or extension")
+    writer = XdrWriter()
+    writer.write_uint32(meta.version)
+    if meta.version:
+        writer.write_uint32(meta.ext_version)
+        if meta.ext_version == 1:
+            writer.write_uint32(0)
+            writer.write_int64(meta.soroban_fee_write1_kb)
+    _write_hash(writer, meta.header_hash, "ledgerHeader.hash")
+    _write_ledger_header(writer, meta.header)
+    writer.write_uint32(0)
+    if meta.version:
+        writer.write_uint32(1)
+    _write_hash(writer, meta.tx_set_previous_ledger_hash, "txSet.previousLedgerHash")
+    for _ in range(4):
+        writer.write_uint32(0)
+    if meta.version:
+        writer.write_uint64(meta.total_byte_size_of_live_soroban_state)
+        writer.write_uint32(0)
+        if meta.version == 1:
+            writer.write_uint32(0)
     return writer.to_bytes()
 
 
@@ -2038,6 +2219,10 @@ def decode_xdr(type_name: str, raw: bytes) -> Any:
         return decode_transaction_envelope(raw)
     elif type_name == "LedgerEntry":
         return decode_ledger_entry(raw)
+    elif type_name == "LedgerHeader":
+        return decode_ledger_header(raw)
+    elif type_name == "LedgerCloseMeta":
+        return decode_ledger_close_meta(raw)
     else:
         raise XdrCodecError(f"unsupported XDR type for independent codec: {type_name}")
 
@@ -2051,5 +2236,9 @@ def encode_xdr(type_name: str, value: Any) -> bytes:
         return encode_transaction_envelope(value)
     elif type_name == "LedgerEntry":
         return encode_ledger_entry(value)
+    elif type_name == "LedgerHeader":
+        return encode_ledger_header(value)
+    elif type_name == "LedgerCloseMeta":
+        return encode_ledger_close_meta(value)
     else:
         raise XdrCodecError(f"unsupported XDR type for independent codec: {type_name}")

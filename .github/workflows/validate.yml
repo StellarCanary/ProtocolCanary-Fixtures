@@ -72,6 +72,39 @@ jobs:
       - name: Repository tests
         run: python3 -u -m unittest discover tests -v
 
+  ml-dsa-vectors:
+    # Builds the Rust CAP-87 tool and checks the committed public corpus with
+    # the seed-free verifier (#693). It never runs the generator against the
+    # corpus, needs no secret and writes nothing to the checkout.
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    # Bounded so a stuck step cannot hold a runner for the 360-minute default: a cold Rust build takes a few minutes.
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: tools/ml-dsa-vectors
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Rust 1.91.0
+        run: |
+          rustup toolchain install 1.91.0 --profile minimal --component rustfmt,clippy
+          rustup override set 1.91.0
+
+      - name: Format check
+        run: cargo fmt --check
+
+      - name: Clippy
+        run: cargo clippy --all-targets -- -D warnings
+
+      - name: Verifier and generator tests
+        run: cargo test
+
+      - name: Verify the committed CAP-87 corpus
+        run: cargo run --bin verify -- ../../tests/vectors/cap-0087
+
   validate-matrix:
     # Cross-platform and multi-Python matrix (issue #330). Validates that
     # the fixture pack, tooling, and test suite remain fully compatible across

@@ -4,14 +4,18 @@
   "engineCommit": "cf4d7e7a5338b1513694711796236a04a0f312b2",
   "xdrTypes": [
     "ContractExecutable",
+    "LedgerCloseMeta",
     "LedgerEntry",
+    "LedgerHeader",
     "ScVal",
     "StellarValue",
     "TransactionEnvelope"
   ],
   "xdrTypesSource": {
     "file": "crates/canary-xdr/src/decoder.rs",
-    "symbol": "enum XdrTypeName (and its FromStr impl)"
+    "symbol": "enum XdrTypeName (and its FromStr impl)",
+    "engineCommit": "91bea52da2f40632116d6a271d4579ab433a5a2a",
+    "note": "LedgerHeader and LedgerCloseMeta are accepted from this commit (stellar-canary v0.2.0, the pack compatibility pin), not at the top-level engineCommit (#695, #696)."
   },
   "xdrKinds": [
     "decode-failure",

@@ -1,0 +1,1 @@
+- CI builds the Rust CAP-87 tool with Rust 1.91.0 and verifies the committed ML-DSA vectors without a seed; the generator now has determinism and seed-hygiene tests (#693, #694).

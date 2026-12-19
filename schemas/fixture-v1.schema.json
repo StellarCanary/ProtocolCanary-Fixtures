@@ -98,7 +98,7 @@
         "properties": {
           "type": {
             "type": "string",
-            "enum": ["StellarValue", "ContractExecutable", "ScVal", "TransactionEnvelope", "LedgerEntry"],
+            "enum": ["StellarValue", "ContractExecutable", "ScVal", "TransactionEnvelope", "LedgerEntry", "LedgerHeader", "LedgerCloseMeta"],
             "description": "The XDR type name canary-xdr should decode value_base64 as."
           },
           "kind": {

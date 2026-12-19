@@ -1,0 +1,1 @@
+- Protocol 30 `LedgerHeader` XDR fixtures for both CAP-88 millisecond `StellarValue` arms, with independent codec support (#695).

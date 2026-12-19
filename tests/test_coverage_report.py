@@ -313,7 +313,9 @@ EXPECTED_EXAMPLE_REPORT = {
         },
         "XDR_TYPES": {
             "ContractExecutable": 2,
+            "LedgerCloseMeta": 0,
             "LedgerEntry": 0,
+            "LedgerHeader": 0,
             "ScVal": 0,
             "StellarValue": 1,
             "TransactionEnvelope": 0,
@@ -408,7 +410,9 @@ XDR_KINDS
 
 XDR_TYPES
   ContractExecutable     2
+  LedgerCloseMeta        0  no fixture
   LedgerEntry            0  no fixture
+  LedgerHeader           0  no fixture
   ScVal                  0  no fixture
   StellarValue           1
   TransactionEnvelope    0  no fixture

@@ -106,6 +106,8 @@ XDR_TYPES = {
     "ScVal",
     "TransactionEnvelope",
     "LedgerEntry",
+    "LedgerHeader",
+    "LedgerCloseMeta",
 }
 # Set of assertion kinds supported by canary-xdr for a given XDR value.
 # Must be kept in sync with canary-xdr's supported assertion kinds.
