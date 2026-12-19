@@ -10,7 +10,8 @@ references the capture it was made from.
 What it does:
 
 * calls only the read-only methods CF-04 section 8 names
-  (``getNetwork``, ``getLatestLedger``, ``getVersionInfo``) -- a name that is
+  (``getNetwork``, ``getLatestLedger``, ``getVersionInfo``, ``getHealth``,
+  ``getFeeStats``) -- a name that is
   not on that list is refused before a request is made, so a write call
   (``submitTransaction`` and friends) cannot be configured, by accident or on
   purpose;
@@ -79,11 +80,19 @@ from tools.validate import validate
 VERIFIER_NAME = "protocolcanary-fixtures-capture-live"
 
 # The complete set of JSON-RPC methods this tool may ever call: the read-only
-# methods CF-04 section 8 names. Nothing else is called -- a method that is
-# not in this tuple is refused before a request is made, so a write call can
-# never be configured. The committed corpus in
-# protocol-29/evidence/testnet/ holds exactly these three calls.
-READ_ONLY_METHODS = ("getNetwork", "getLatestLedger", "getVersionInfo")
+# methods CF-04 section 8 names, plus getHealth and getFeeStats, which the
+# Stellar RPC reference defines as parameterless reads. Nothing else is called
+# -- a method that is not in this tuple is refused before a request is made, so
+# a write call can never be configured.
+# https://developers.stellar.org/docs/data/apis/rpc/api-reference/methods/getHealth
+# https://developers.stellar.org/docs/data/apis/rpc/api-reference/methods/getFeeStats
+READ_ONLY_METHODS = (
+    "getNetwork",
+    "getLatestLedger",
+    "getVersionInfo",
+    "getHealth",
+    "getFeeStats",
+)
 
 # The fixture `method` values (canary-rpc's vocabulary) and the live JSON-RPC
 # method each one calls.
@@ -91,6 +100,8 @@ FIXTURE_METHODS = {
     "get-network": "getNetwork",
     "get-latest-ledger": "getLatestLedger",
     "get-version-info": "getVersionInfo",
+    "get-health": "getHealth",
+    "get-fee-stats": "getFeeStats",
 }
 
 # The file name each capture is saved under, matching the hand-taken corpus.
@@ -98,6 +109,8 @@ CAPTURE_FILE_NAMES = {
     "getNetwork": "get-network",
     "getLatestLedger": "get-latest-ledger",
     "getVersionInfo": "get-version-info",
+    "getHealth": "get-health",
+    "getFeeStats": "get-fee-stats",
 }
 
 # Official Stellar SDK network defaults:
@@ -527,6 +540,10 @@ def load_rpc_fixtures(pack: Path) -> list[dict]:
                 f"{fixture_id}: the method {method!r} has no read-only live "
                 f"counterpart; this tool can only check {sorted(FIXTURE_METHODS)}"
             )
+        # Every allowlisted method is called without parameters; a fixture that
+        # asks for some would be checked against a different request.
+        if data.get("request"):
+            raise CaptureError(f"{fixture_id}: {method} takes no [request] parameters")
         fixtures.append(
             {
                 "id": fixture_id,

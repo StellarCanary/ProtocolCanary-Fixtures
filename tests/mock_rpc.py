@@ -179,6 +179,22 @@ class MockRpcServer:
                 "captiveCoreVersion": f"stellar-core {self.protocol}.0.0",
                 "protocolVersion": self.protocol,
             }
+        if method == "getHealth":
+            return {
+                "status": "healthy",
+                "latestLedger": 4919600,
+                "latestLedgerCloseTime": "1790621587",
+                "oldestLedger": 4798641,
+                "oldestLedgerCloseTime": "1790016792",
+                "ledgerRetentionWindow": 120960,
+            }
+        if method == "getFeeStats":
+            stats = dict.fromkeys(("max", "min", "mode", "p10", "p50", "p99"), "100")
+            return {
+                "sorobanInclusionFee": {**stats, "transactionCount": "1", "ledgerCount": 50},
+                "inclusionFee": {**stats, "transactionCount": "1", "ledgerCount": 10},
+                "latestLedger": 4919600,
+            }
         return {}
 
     def _handle(self, handler: BaseHTTPRequestHandler) -> None:

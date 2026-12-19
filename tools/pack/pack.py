@@ -65,6 +65,7 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from tools.common import pack_limits
+from tools.evidence import capture_live
 
 ARCHIVE_PREFIX = "protocolcanary-fixtures"
 REGISTRY_NAME = "registry.json"
@@ -193,7 +194,7 @@ def check_verified_evidence(pack: Path) -> None:
     """Require current CF-04 evidence for every fixture in ``pack``.
 
     Protocol 29 releases require fresh evidence on both Testnet and Futurenet.
-    Protocol 30 releases require fresh Testnet-only RPC identity evidence.
+    Protocol 30 releases require fresh Testnet-only evidence for every RPC fixture.
     Stored records under ``history/`` cannot satisfy either release gate.
     """
     try:
@@ -423,6 +424,29 @@ _PROTOCOL30_LIVE_FRESHNESS = datetime.timedelta(days=30)
 _PROTOCOL30_CAPTURE_WINDOW = datetime.timedelta(minutes=5)
 
 
+def _types(expected: str, *fields: str) -> list[dict]:
+    return [{"kind": "field-type", "field": f, "expected_type": expected} for f in fields]
+
+
+# The only live RPC fixtures a Protocol 30 release accepts: fixture method ->
+# (JSON-RPC method, the exact assertions the fixture must carry).
+_PROTOCOL30_RPC = {
+    "get-version-info": (
+        "getVersionInfo",
+        [{"kind": "field-equals", "field": "protocolVersion", "value": 30}],
+    ),
+    "get-health": (
+        "getHealth",
+        [{"kind": "field-equals", "field": "status", "value": "healthy"}]
+        + _types("integer", "latestLedger", "oldestLedger", "ledgerRetentionWindow"),
+    ),
+    "get-fee-stats": (
+        "getFeeStats",
+        _types("object", "sorobanInclusionFee", "inclusionFee") + _types("integer", "latestLedger"),
+    ),
+}
+
+
 def _check_protocol30_live_evidence(
     pack: Path,
     registry: dict,
@@ -439,6 +463,7 @@ def _check_protocol30_live_evidence(
     """
     fixtures_by_id = {fixture["id"]: fixture for fixture in registry["fixtures"]}
     expected_live_ids: set[str] = set()
+    live_methods: dict[str, str] = {}
     expected_structural_ids: set[str] = set()
     for fixture in registry["fixtures"]:
         fixture_path = pack / fixture["path"]
@@ -449,15 +474,11 @@ def _check_protocol30_live_evidence(
         if fixture["surface"] == "xdr":
             expected_structural_ids.add(fixture["id"])
             continue
-        if (
-            fixture["surface"] != "rpc"
-            or body.get("method") != "get-version-info"
-            or body.get("assert") != [
-                {"kind": "field-equals", "field": "protocolVersion", "value": 30}
-            ]
-        ):
+        supported = _PROTOCOL30_RPC.get(body.get("method"))
+        if fixture["surface"] != "rpc" or supported is None or body.get("assert") != supported[1]:
             raise PackError(f"Protocol 30 release gate does not support this fixture: {fixture_path}")
         expected_live_ids.add(fixture["id"])
+        live_methods[fixture["id"]] = body["method"]
 
     observed_live_ids: set[str] = set()
     observed_structural_ids: set[str] = set()
@@ -479,7 +500,7 @@ def _check_protocol30_live_evidence(
             observed_structural_ids.add(fixture_id)
             continue
         if fixture["surface"] != "rpc" or record["method"] != "live-read-only":
-            raise PackError(f"Protocol 30 RPC identity fixture requires live-read-only evidence: {record_path}")
+            raise PackError(f"Protocol 30 RPC fixture requires live-read-only evidence: {record_path}")
         if fixture_id not in expected_live_ids or fixture_id in observed_live_ids:
             raise PackError(f"Protocol 30 unexpected or duplicate live record: {record_path}")
         observed_live_ids.add(fixture_id)
@@ -522,20 +543,22 @@ def _check_protocol30_live_evidence(
         if not (-validate.CLOCK_SKEW_TOLERANCE <= now - checked_at <= _PROTOCOL30_LIVE_FRESHNESS):
             raise PackError(f"Protocol 30 live evidence is outside the 30-day freshness window: {record_path}")
 
-        expected_ref = "protocol-30/evidence/live/testnet/captures/get-version-info.json"
+        method = live_methods[fixture_id]
+        rpc_method, asserts = _PROTOCOL30_RPC[method]
+        expected_ref = f"protocol-30/evidence/live/testnet/captures/{method}.json"
         if record.get("evidenceRef") != expected_ref:
             raise PackError(f"Protocol 30 record must link the exact raw capture: {record_path}")
         capture_dir = pack / "evidence" / "live" / "testnet" / "captures"
-        version_path = capture_dir / "get-version-info.json"
+        method_path = capture_dir / f"{method}.json"
         network_path = capture_dir / "get-network.json"
         # Check the resolved parent too: a symlinked capture directory can
         # otherwise escape the fixture pack while the individual files look normal.
         if capture_dir.resolve() != pack.resolve() / "evidence/live/testnet/captures":
             raise PackError(f"Protocol 30 capture directory resolves outside the pack: {capture_dir}")
-        for item in (version_path, network_path):
+        for item in (method_path, network_path):
             if item.is_symlink() or not item.is_file():
                 raise PackError(f"Protocol 30 required capture is missing or a symlink: {item}")
-        version_capture = _read_json(version_path, "Protocol 30 version capture")
+        method_capture = _read_json(method_path, "Protocol 30 RPC capture")
         network_capture = _read_json(network_path, "Protocol 30 network capture")
 
         def check_rpc_capture(capture: dict, method: str, filename: Path) -> dict:
@@ -555,17 +578,20 @@ def _check_protocol30_live_evidence(
                 or request.get("id") != response.get("id")
                 or request.get("method") != method
                 or "error" in response
-                or result.get("protocolVersion") != 30
+                # getHealth and getFeeStats answers carry no protocol version.
+                or (method in ("getNetwork", "getVersionInfo") and result.get("protocolVersion") != 30)
             ):
                 raise PackError(f"Protocol 30 capture has incorrect RPC identity: {filename}")
             return result
 
-        check_rpc_capture(version_capture, "getVersionInfo", version_path)
+        method_result = check_rpc_capture(method_capture, rpc_method, method_path)
+        if capture_live.evaluate_asserts(asserts, method_result):
+            raise PackError(f"Protocol 30 capture does not match its fixture assertion: {method_path}")
         network_result = check_rpc_capture(network_capture, "getNetwork", network_path)
         if network_result.get("passphrase") != _PROTOCOL30_TESTNET["passphrase"]:
             raise PackError(f"Protocol 30 getNetwork passphrase mismatch: {network_path}")
-        if version_capture.get("capturedAt") != record["checkedAt"]:
-            raise PackError(f"Protocol 30 raw version capture timestamp mismatch: {version_path}")
+        if method_capture.get("capturedAt") != record["checkedAt"]:
+            raise PackError(f"Protocol 30 raw RPC capture timestamp mismatch: {method_path}")
         network_timestamp = network_capture.get("capturedAt")
         if not isinstance(network_timestamp, str):
             raise PackError(f"Protocol 30 network capture has no UTC timestamp: {network_path}")

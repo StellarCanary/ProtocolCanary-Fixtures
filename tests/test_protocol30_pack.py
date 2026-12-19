@@ -23,6 +23,8 @@ from tools.registry import generate as registry_generate  # noqa: E402
 PACK30 = ROOT / "protocol-30"
 PACK29 = ROOT / "protocol-29"
 FIXTURE = PACK30 / "rpc" / "p30-rpc-version-info-protocol-30.toml"
+HEALTH_FIXTURE = PACK30 / "rpc" / "p30-rpc-health-shape.toml"
+FEE_STATS_FIXTURE = PACK30 / "rpc" / "p30-rpc-fee-stats-shape.toml"
 CAP84_FIXTURE = PACK30 / "xdr" / "cap-0084" / "p30-xdr-cap0084-muxed-contract-address-roundtrip.toml"
 CAP88_SIGNED_FIXTURE = PACK30 / "xdr" / "cap-0088" / "p30-xdr-cap0088-stellar-value-signed-ms-roundtrip.toml"
 CAP88_EMPTY_FIXTURE = PACK30 / "xdr" / "cap-0088" / "p30-xdr-cap0088-stellar-value-empty-tx-set-ms-roundtrip.toml"
@@ -188,7 +190,28 @@ class Protocol30TestnetFixtureTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp, mock_rpc.MockRpcServer(protocol=30) as server:
             result = capture_live.run(PACK30, output_dir=Path(tmp), local_endpoint=server.url)
         self.assertEqual(result.failures, [])
-        self.assertEqual([outcome for _, outcome, _ in result.outcomes], ["matched"])
+        self.assertEqual([outcome for _, outcome, _ in result.outcomes], ["matched"] * 3)
+
+    def test_health_and_fee_stats_pin_no_volatile_values(self) -> None:
+        for path, pinned in ((HEALTH_FIXTURE, ["status"]), (FEE_STATS_FIXTURE, [])):
+            data = tomllib.loads(path.read_text(encoding="utf-8"))
+            self.assertEqual(
+                [a["field"] for a in data["assert"] if a["kind"] != "field-type"], pinned
+            )
+
+    def test_committed_live_records_match_the_fixtures(self) -> None:
+        live = PACK30 / "evidence" / "live" / "testnet"
+        for path in (FIXTURE, HEALTH_FIXTURE, FEE_STATS_FIXTURE):
+            with self.subTest(fixture=path.stem):
+                data = tomllib.loads(path.read_text(encoding="utf-8"))
+                record = json.loads(
+                    (live / "records" / f"{data['id']}.live-read-only.json").read_text(encoding="utf-8")
+                )
+                self.assertEqual(record["outcome"], "matched")
+                self.assertEqual(record["fixtureSha256"], hashlib.sha256(path.read_bytes()).hexdigest())
+                capture = json.loads((ROOT / record["evidenceRef"]).read_text(encoding="utf-8"))
+                self.assertEqual(capture["capturedAt"], record["checkedAt"])
+                self.assertEqual(capture_live.evaluate_asserts(data["assert"], capture["response"]["result"]), [])
 
     def test_p29_fails_p30_mock(self) -> None:
         with tempfile.TemporaryDirectory() as tmp, mock_rpc.MockRpcServer(protocol=30) as server:
@@ -198,7 +221,7 @@ class Protocol30TestnetFixtureTests(unittest.TestCase):
     def test_p30_fails_p29_mock(self) -> None:
         with tempfile.TemporaryDirectory() as tmp, mock_rpc.MockRpcServer(protocol=29) as server:
             result = capture_live.run(PACK30, output_dir=Path(tmp), local_endpoint=server.url)
-        self.assertEqual([outcome for _, outcome, _ in result.outcomes], ["mismatched"])
+        self.assertEqual([outcome for _, outcome, _ in result.outcomes], ["mismatched"] * 3)
 
 
 if __name__ == "__main__":

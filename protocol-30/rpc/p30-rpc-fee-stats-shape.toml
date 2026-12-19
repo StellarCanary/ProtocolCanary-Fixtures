@@ -1,0 +1,25 @@
+# Response shape from the getFeeStats reference and canary-rpc's FeeStatsResponse.
+# Fee values change with network load, so only the types are asserted.
+id = "p30-rpc-fee-stats-shape"
+protocol = 30
+surface = "rpc"
+category = "network"
+description = "get-fee-stats returns both fee distributions and the latest ledger."
+source_reference = "https://developers.stellar.org/docs/data/apis/rpc/api-reference/methods/getFeeStats"
+
+method = "get-fee-stats"
+
+[[assert]]
+kind = "field-type"
+field = "sorobanInclusionFee"
+expected_type = "object"
+
+[[assert]]
+kind = "field-type"
+field = "inclusionFee"
+expected_type = "object"
+
+[[assert]]
+kind = "field-type"
+field = "latestLedger"
+expected_type = "integer"

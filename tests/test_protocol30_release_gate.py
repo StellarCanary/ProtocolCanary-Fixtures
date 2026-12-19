@@ -22,14 +22,17 @@ class Protocol30ReleaseEvidenceTests(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         self.pack_dir = Path(self.temp.name) / "protocol-30"
         shutil.copytree(ROOT / "protocol-30", self.pack_dir)
-        self.record = next((self.pack_dir / "evidence/live/testnet/records").glob("*.json"))
+        records = self.pack_dir / "evidence/live/testnet/records"
+        self.record = records / "p30-rpc-version-info-protocol-30.live-read-only.json"
         self.version = self.pack_dir / "evidence/live/testnet/captures/get-version-info.json"
         self.network = self.pack_dir / "evidence/live/testnet/captures/get-network.json"
         now = datetime.datetime.now(datetime.UTC).replace(microsecond=0)
         record_time = now.strftime("%Y-%m-%dT%H:%M:%SZ")
         network_time = (now - datetime.timedelta(seconds=7)).strftime("%Y-%m-%dT%H:%M:%SZ")
-        self.mutate(self.record, lambda r: r.update(checkedAt=record_time))
-        self.mutate(self.version, lambda c: c.update(capturedAt=record_time))
+        for record in records.glob("*.json"):
+            self.mutate(record, lambda r: r.update(checkedAt=record_time))
+        for capture in self.version.parent.glob("*.json"):
+            self.mutate(capture, lambda c: c.update(capturedAt=record_time))
         self.mutate(self.network, lambda c: c.update(capturedAt=network_time))
 
     def mutate(self, path, change):
@@ -43,6 +46,15 @@ class Protocol30ReleaseEvidenceTests(unittest.TestCase):
 
     def test_valid_testnet_evidence_passes(self):
         pack.check_verified_evidence(self.pack_dir)
+
+    def test_health_and_fee_stats_captures_are_checked(self):
+        for name, field in (("get-health", "status"), ("get-fee-stats", "inclusionFee")):
+            path = self.version.with_name(f"{name}.json")
+            original = path.read_bytes()
+            with self.subTest(name=name):
+                self.mutate(path, lambda c, key=field: c["response"]["result"].pop(key))
+                self.assert_rejected("does not match its fixture assertion")
+            path.write_bytes(original)
 
     def test_missing_offline_xdr_structural_record_fails(self):
         records = self.pack_dir / "evidence" / "records"

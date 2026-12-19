@@ -1,0 +1,1 @@
+- The live evidence tool can capture and check `get-health` and `get-fee-stats` fixtures; `getHealth` and `getFeeStats` join the read-only allowlist (#697).

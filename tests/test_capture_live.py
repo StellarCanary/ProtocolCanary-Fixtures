@@ -158,7 +158,7 @@ class CaptureLiveTests(unittest.TestCase):
                 PACK,
                 output_dir=self.output,
                 local_endpoint=server.url,
-                capture_methods=["getVersionInfo"],
+                capture_methods=["getVersionInfo", "getHealth", "getFeeStats"],
             )
             self.assertEqual(set(server.requests), set(capture_live.READ_ONLY_METHODS))
         self.assertTrue((self.output / "captures" / "get-version-info.json").is_file())

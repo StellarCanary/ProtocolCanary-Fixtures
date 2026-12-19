@@ -1,0 +1,30 @@
+# Response shape from the getHealth reference and canary-rpc's GetHealthResponse.
+# Ledger numbers change on every call, so only their types are asserted.
+id = "p30-rpc-health-shape"
+protocol = 30
+surface = "rpc"
+category = "network"
+description = "get-health reports a healthy Testnet node with integer ledger bounds."
+source_reference = "https://developers.stellar.org/docs/data/apis/rpc/api-reference/methods/getHealth"
+
+method = "get-health"
+
+[[assert]]
+kind = "field-equals"
+field = "status"
+value = "healthy"
+
+[[assert]]
+kind = "field-type"
+field = "latestLedger"
+expected_type = "integer"
+
+[[assert]]
+kind = "field-type"
+field = "oldestLedger"
+expected_type = "integer"
+
+[[assert]]
+kind = "field-type"
+field = "ledgerRetentionWindow"
+expected_type = "integer"

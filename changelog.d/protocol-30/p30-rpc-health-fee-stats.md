@@ -1,0 +1,1 @@
+- Live Testnet `get-health` and `get-fee-stats` response-shape fixtures with matched evidence (#698). Shape checks only, not Protocol 30 compatibility.

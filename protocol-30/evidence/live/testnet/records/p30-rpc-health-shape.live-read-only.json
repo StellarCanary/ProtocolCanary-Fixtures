@@ -1,0 +1,19 @@
+{
+  "verificationVersion": 1,
+  "fixtureId": "p30-rpc-health-shape",
+  "fixtureSha256": "46e8155cb507526abec010fdbb31af3ff160e5fb84eaa868b46d8f89c0cf9090",
+  "method": "live-read-only",
+  "checkedAt": "2026-12-19T19:56:06Z",
+  "verifier": {
+    "name": "protocolcanary-fixtures-capture-live",
+    "version": "1bdb4fa95e595ba6c3dc608e4deeed5e8fc91cc5"
+  },
+  "outcome": "matched",
+  "network": {
+    "name": "testnet",
+    "passphrase": "Test SDF Network ; September 2015",
+    "observedProtocol": 30
+  },
+  "endpointHost": "soroban-testnet.stellar.org",
+  "evidenceRef": "protocol-30/evidence/live/testnet/captures/get-health.json"
+}

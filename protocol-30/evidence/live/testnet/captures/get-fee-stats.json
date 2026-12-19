@@ -1,0 +1,52 @@
+{
+  "capturedAt": "2026-12-19T19:56:01Z",
+  "endpointHost": "soroban-testnet.stellar.org",
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 2,
+    "method": "getFeeStats"
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 2,
+    "result": {
+      "sorobanInclusionFee": {
+        "max": "200",
+        "min": "100",
+        "mode": "100",
+        "p10": "100",
+        "p20": "100",
+        "p30": "100",
+        "p40": "100",
+        "p50": "100",
+        "p60": "100",
+        "p70": "100",
+        "p80": "100",
+        "p90": "100",
+        "p95": "100",
+        "p99": "200",
+        "transactionCount": "783",
+        "ledgerCount": 50
+      },
+      "inclusionFee": {
+        "max": "200",
+        "min": "100",
+        "mode": "100",
+        "p10": "100",
+        "p20": "100",
+        "p30": "100",
+        "p40": "100",
+        "p50": "100",
+        "p60": "100",
+        "p70": "100",
+        "p80": "100",
+        "p90": "200",
+        "p95": "200",
+        "p99": "200",
+        "transactionCount": "48",
+        "ledgerCount": 10
+      },
+      "latestLedger": 6337300
+    }
+  }
+}

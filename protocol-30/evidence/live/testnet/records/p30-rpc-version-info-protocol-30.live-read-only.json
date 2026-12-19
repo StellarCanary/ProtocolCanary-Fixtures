@@ -3,10 +3,10 @@
   "fixtureId": "p30-rpc-version-info-protocol-30",
   "fixtureSha256": "b73ad56dfcc53633ef1aa86bd8b1fecaa23d563836a25406081d1f052aa81ae9",
   "method": "live-read-only",
-  "checkedAt": "2026-12-13T08:22:18Z",
+  "checkedAt": "2026-12-19T19:56:09Z",
   "verifier": {
     "name": "protocolcanary-fixtures-capture-live",
-    "version": "242107c5735a48cbc34888a5147200537fa86466"
+    "version": "1bdb4fa95e595ba6c3dc608e4deeed5e8fc91cc5"
   },
   "outcome": "matched",
   "network": {

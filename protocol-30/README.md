@@ -1,21 +1,24 @@
 # Protocol 30 fixture pack
 
 This pack has two separate kinds of evidence: offline structural XDR vectors
-for selected CAP-84 and CAP-88 types, and one live Testnet RPC identity check.
+for selected CAP-84 and CAP-88 types, and three live Testnet RPC checks (protocol
+identity, `getHealth` shape and `getFeeStats` shape).
 The offline vectors are synthetic, deterministic byte encodings. They do not
 come from a network capture and do not establish consensus validity or live
-protocol behavior. The live fixture verifies only the observed RPC protocol
-identity at the captured Testnet endpoint and time.
+protocol behavior. The live fixtures verify only the observed RPC protocol
+identity and two response shapes at the captured Testnet endpoint and time.
 
 Together these fixtures do not establish complete Protocol 30 compatibility.
 They do not verify CAP-84 host behavior, CAP-88 consensus signatures or ledger
-semantics, Soroban execution, RPC behavior beyond the identity field, or
+semantics, Soroban execution, RPC behavior beyond the asserted fields, or
 Mainnet. The existing Protocol 29 pack and its historical evidence remain
 unchanged.
 
 | Fixture | Surface | CAP | What it proves |
 | --- | --- | --- | --- |
 | [`p30-rpc-version-info-protocol-30`](rpc/p30-rpc-version-info-protocol-30.toml) | rpc | - | `getVersionInfo.protocolVersion` equals 30 |
+| [`p30-rpc-health-shape`](rpc/p30-rpc-health-shape.toml) | rpc | - | `getHealth.status` is `healthy`; `latestLedger`, `oldestLedger` and `ledgerRetentionWindow` are integers |
+| [`p30-rpc-fee-stats-shape`](rpc/p30-rpc-fee-stats-shape.toml) | rpc | - | `getFeeStats` has `sorobanInclusionFee` and `inclusionFee` objects and an integer `latestLedger` |
 | [`p30-xdr-cap0084-muxed-contract-address-roundtrip`](xdr/cap-0084/p30-xdr-cap0084-muxed-contract-address-roundtrip.toml) | xdr | cap-0084 | A `ScVal` containing `SC_ADDRESS_TYPE_MUXED_CONTRACT` round-trips with the CAP-84 `id` and `contractId` fields |
 | [`p30-xdr-cap0088-stellar-value-signed-ms-roundtrip`](xdr/cap-0088/p30-xdr-cap0088-stellar-value-signed-ms-roundtrip.toml) | xdr | cap-0088 | `STELLAR_VALUE_SIGNED_MS` decodes with `closeTimeMs` and the signature structure |
 | [`p30-xdr-cap0088-stellar-value-empty-tx-set-ms-roundtrip`](xdr/cap-0088/p30-xdr-cap0088-stellar-value-empty-tx-set-ms-roundtrip.toml) | xdr | cap-0088 | `STELLAR_VALUE_EMPTY_TX_SET_MS` decodes with `closeTimeMs`, proposed hashes and previous ledger version |
@@ -43,5 +46,5 @@ verification record, do not claim the live fixture pack is verified.
 
 The release selector supports a Protocol 30 scoped tag only when the
 Testnet-only verified evidence gate passes. Live evidence still proves only
-RPC protocol identity. A release requires a separately reviewed tag,
+RPC protocol identity and the asserted response shapes. A release requires a separately reviewed tag,
 protected tag ruleset, archive verification and provenance attestation.

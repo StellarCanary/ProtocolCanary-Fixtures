@@ -61,14 +61,19 @@ The approved endpoint is the public Testnet Soroban RPC endpoint:
 The list lives in the script, in `APPROVED_ENDPOINTS`. A host that is not on
 it is refused: the tool never calls an endpoint that was not approved there.
 
-The methods it may call are the three read-only ones CF-04 section 8 names,
-and no others:
+The methods it may call are these five read-only ones (the three CF-04
+section 8 names, plus `getHealth` and `getFeeStats`), and no others:
 
 | Method | Why |
 |---|---|
 | `getNetwork` | the passphrase and the observed protocol of the endpoint |
 | `getLatestLedger` | what `p28-rpc-latest-ledger` asserts against |
 | `getVersionInfo` | the third capture of the hand-taken corpus |
+| `getHealth` | [`get-health`](https://developers.stellar.org/docs/data/apis/rpc/api-reference/methods/getHealth) fixtures |
+| `getFeeStats` | [`get-fee-stats`](https://developers.stellar.org/docs/data/apis/rpc/api-reference/methods/getFeeStats) fixtures |
+
+All five are called without parameters, so a live-checked fixture may not carry
+a `[request]` table.
 
 A method that is not on that list is refused *before* a request is made, so a
 write call (`submitTransaction` and friends) cannot be configured, by
