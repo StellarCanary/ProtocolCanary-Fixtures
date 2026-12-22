@@ -78,6 +78,7 @@ class PackXdrIndependentTests(unittest.TestCase):
                                     "discriminant",
                                     "unsupported",
                                     "flag",
+                                    "utf-8",
                                 )
                             ),
                             f"Unexpected error reason for {fixture_id}: {caught.exception}",
