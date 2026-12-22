@@ -1,0 +1,3 @@
+- Validate a verification record's `evidenceRef` with `portable_names.check_path` and reject control, bidirectional and invisible characters in the path (`tools/validate/validate.py` `_check_evidence_ref`), so evidence references follow the same portable-path contract as pack files.
+- Scope `_field_line` to top-level TOML keys: stop at the first `[table]`/`[[array]]` header outside a multiline string and skip lines inside `"""`/`'''` strings, so diagnostics never point at a nested or fabricated definition.
+- Stop silently skipping fixtures beyond `MAX_FILES + 1` in `validate_directory`: every `*.toml` is collected and validated, and the file-limit error reports the true pack-member count so it agrees with `summary.fixtures`.

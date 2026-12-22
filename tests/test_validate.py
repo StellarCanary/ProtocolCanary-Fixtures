@@ -3593,6 +3593,37 @@ class VerificationEvidenceTests(unittest.TestCase):
             with self.subTest(bad):
                 self.assertTrue(self.problems(evidenceRef=bad))
 
+    def test_evidence_ref_must_be_portable_and_free_of_control_characters(self) -> None:
+        for bad in (
+            "con.json",
+            "aux.v2.json",
+            "captures/lpt1/req.json",
+            "bad./x.json",
+            "trailing.json ",
+            "a:b.json",
+            "a?b.json",
+            "a*b.json",
+            "a|b.json",
+            "a\x01b.json",
+            "a\nb.json",
+            "a\tb.json",
+            "a‮b.json",
+            "a​b.json",
+        ):
+            with self.subTest(bad=bad):
+                found = self.problems(evidenceRef=bad)
+                self.assertTrue(found, f"expected a problem for {bad!r}")
+                self.assertTrue(any("evidenceRef" in p for p in found), found)
+
+        for good in (
+            "evidence/p28-rpc-network.json",
+            "protocol-28/evidence/records/p28-xdr-a.json",
+            "console.toml",
+            "p28-xdr-con.toml",
+        ):
+            with self.subTest(good=good):
+                self.assertEqual(self.problems(evidenceRef=good), [], good)
+
     def test_validator_agrees_with_the_json_schema(self) -> None:
         schema_path = REPO_ROOT / "schemas" / "verification-v1.schema.json"
         schema = __import__("json").loads(schema_path.read_text(encoding="utf-8"))
@@ -4188,6 +4219,68 @@ class FixtureFileReadingTests(unittest.TestCase):
             # VALID_XDR opens with an empty line, so `id` is line 2 whether or
             # not the BOM is present -- the BOM must not shift it to line 3.
             self.assertEqual(validate._field_line(path, "id"), 2)
+
+    def test_field_line_is_scoped_to_top_level_keys(self) -> None:
+        # A key that only appears inside a [table] is not a top-level field,
+        # so _field_line must not point at the nested line.
+        nested = 'id = "p28-xdr-nested"\nprotocol = 28\n[expect]\nkind = "simulation-success"\n'
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "nested.toml"
+            path.write_text(nested, encoding="utf-8", newline="\n")
+            self.assertIsNone(validate._field_line(path, "kind"))
+            self.assertEqual(validate._field_line(path, "id"), 1)
+
+        # When the same name exists at top level and again under a table, only
+        # the top-level definition counts.
+        both = 'id = "p28-xdr-both"\nkind = "roundtrip"\n[[assert]]\nkind = "field-equals"\n'
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "both.toml"
+            path.write_text(both, encoding="utf-8", newline="\n")
+            self.assertEqual(validate._field_line(path, "kind"), 2)
+
+        # [[array-of-tables]] headers end the top-level section too.
+        array_table = 'id = "p28-xdr-array"\n[[args]]\nkind = "u32"\nvalue = 1\n'
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "array.toml"
+            path.write_text(array_table, encoding="utf-8", newline="\n")
+            self.assertIsNone(validate._field_line(path, "kind"))
+            self.assertEqual(validate._field_line(path, "id"), 1)
+
+    def test_field_line_skips_multiline_strings_and_comments(self) -> None:
+        # A fake `id = ...` inside a multiline description must not steal the
+        # match from the real top-level id, and a table header inside the
+        # multiline string must not end the top-level scan early.
+        multiline = (
+            'id = "p28-xdr-multiline"\n'
+            'description = """\n'
+            'id = "fake"\n'
+            "[expect]\n"
+            '"""\n'
+            'source_reference = "CAP-0083"\n'
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "multiline.toml"
+            path.write_text(multiline, encoding="utf-8", newline="\n")
+            self.assertEqual(validate._field_line(path, "id"), 1)
+            self.assertEqual(validate._field_line(path, "source_reference"), 6)
+
+        # A comment that mentions a triple quote must not open a multiline
+        # string and swallow the following real definition.
+        commented = '# uses """ for multiline\nid = "p28-xdr-commented"\n'
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "commented.toml"
+            path.write_text(commented, encoding="utf-8", newline="\n")
+            self.assertEqual(validate._field_line(path, "id"), 2)
+
+        # A single-line string that opens and closes """ on the same line
+        # leaves the scan outside any multiline string.
+        closed_same_line = (
+            'id = "p28-xdr-closed"\ndescription = """one line"""\nkind = "roundtrip"\n'
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "closed.toml"
+            path.write_text(closed_same_line, encoding="utf-8", newline="\n")
+            self.assertEqual(validate._field_line(path, "kind"), 3)
 
     def test_type_error_on_a_bom_file_still_points_at_the_right_line(self) -> None:
         contents = b"\xef\xbb\xbf" + VALID_XDR.replace("protocol = 28", 'protocol = "28"').encode(

@@ -4,6 +4,11 @@ Stdlib only: the CI `validate` job runs `unittest discover` on a bare
 interpreter with no third-party installs, so this file mirrors the schema
 with plain predicates instead of importing a validator.
 
+Two ``evidenceRef`` rules are repository contracts the JSON Schema cannot
+express (Windows reserved names, control characters); they are mirrored here
+via ``portable_names.check_path`` and a category scan so this file and
+``validate.py`` cannot drift.
+
 Run with: python3 -m unittest discover tests
 """
 
@@ -12,11 +17,18 @@ from __future__ import annotations
 import copy
 import json
 import re
+import sys
+import unicodedata
 import unittest
 from datetime import datetime
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+from tools.validate import portable_names
+
 SCHEMA = json.loads((REPO_ROOT / "schemas" / "verification-v1.schema.json").read_text())
 
 _SHA = re.compile(r"^[0-9a-f]{64}$")
@@ -27,9 +39,33 @@ _LIVE = ("live-read-only", "live-simulation")
 _OUTCOMES = ("matched", "mismatched")
 _TOP_FIELDS = set(SCHEMA["properties"])
 
-
 # What the mirror checks raise: failed asserts, absent keys, unparsable values.
 _VIOLATION = (AssertionError, KeyError, ValueError)
+
+
+def check_evidence_ref(ref: str) -> None:
+    """Mirror of validate.py's evidenceRef rules; raises on violation.
+
+    Beyond the schema's ``minLength: 1``: a non-empty relative path with no
+    empty/``.``/``..`` segments, no control or invisible characters, and every
+    segment portable to Windows (``portable_names.check_path``).
+    """
+    assert isinstance(ref, str) and ref, "evidenceRef must be a non-empty string"
+    for character in ref:
+        # Cc covers C0/C1 controls (including tab, LF, CR, NUL); Cf covers
+        # bidi controls, zero-width characters and the BOM.
+        category = unicodedata.category(character)
+        assert category not in ("Cc", "Cf"), (
+            f"evidenceRef must not contain control or invisible characters: U+{ord(character):04X}"
+        )
+    assert not ref.startswith("/") and "\\" not in ref, (
+        "evidenceRef must be a relative path inside the repository"
+    )
+    parts = ref.split("/")
+    assert not any(part in ("", ".", "..") for part in parts), (
+        "evidenceRef must not contain empty, '.' or '..' path segments"
+    )
+    portable_names.check_path(ref)
 
 
 def check_record(record: dict) -> None:
@@ -58,7 +94,7 @@ def check_record(record: dict) -> None:
         assert isinstance(host, str) and _HOST.match(host), "bare hostname only"
     ref = record.get("evidenceRef")
     if ref is not None:
-        assert isinstance(ref, str) and ref
+        check_evidence_ref(ref)
     if record["method"] in _LIVE:
         assert isinstance(network, dict), "live methods require network"
         assert isinstance(host, str), "live methods require endpointHost"
@@ -291,6 +327,53 @@ class VerificationSchemaTest(unittest.TestCase):
         record["evidenceRef"] = ""
         with self.assertRaises(_VIOLATION):
             check_record(record)
+
+    def test_evidence_ref_must_be_a_portable_relative_path(self) -> None:
+        # Shape rules the validator enforces (absolute, backslash, empty/dot
+        # segments) plus the portable-name and control-character contracts.
+        for bad in (
+            "/etc/passwd",
+            "../outside.json",
+            "a/../b.json",
+            "a\\b.json",
+            "a//b.json",
+            "con.json",
+            "AUX.v2.json",
+            "captures/lpt1/req.json",
+            "bad./x.json",
+            "trailing /x.json".replace(" ", "") + " ",
+            "a:b.json",
+            "a?b.json",
+            "a*b.json",
+            "a\x01b.json",
+            "a\nb.json",
+            "a\tb.json",
+            "a‮b.json",
+            "a​b.json",
+            "﻿capture.json",
+        ):
+            with self.subTest(evidenceRef=bad):
+                with self.assertRaises(_VIOLATION):
+                    check_record(dict(LIVE_RECORD, evidenceRef=bad))
+
+        for good in (
+            "protocol-29/rpc/p29-rpc-latest-ledger.toml",
+            "protocol-28/evidence/records/p28-xdr-a.json",
+            "captures/get-version-info.json",
+            "console.toml",
+            "p28-xdr-con.toml",
+            "lpt10.toml",
+        ):
+            with self.subTest(evidenceRef=good):
+                check_record(dict(LIVE_RECORD, evidenceRef=good))
+
+    def test_evidence_ref_null_and_omitted_still_validate(self) -> None:
+        record = copy.deepcopy(LIVE_RECORD)
+        record["evidenceRef"] = None
+        check_record(record)
+        record = copy.deepcopy(LIVE_RECORD)
+        del record["evidenceRef"]
+        check_record(record)
 
 
 if __name__ == "__main__":

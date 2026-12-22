@@ -381,7 +381,12 @@ rules therefore apply to every change:
   is in `tools/validate/portable_names.py` and is enforced by the validator,
   the registry generator and the archive verifier, so a pack cannot pass one
   tool and fail another. Unicode look-alikes of a reserved name (for example
-  a Cyrillic `С` in `СON.toml`) are different names and are allowed.
+  a Cyrillic `С` in `СON.toml`) are different names and are allowed. The same
+  portable-segment rule applies to a verification record's `evidenceRef`,
+  which is a repository-relative path to a capture or artifact; `evidenceRef`
+  additionally rejects control, bidirectional and invisible characters, which
+  are never valid in a path even though fixture text may allow tab, line feed
+  and carriage return.
 - **Use safe text.** Fixture `.toml` files and verification evidence `.json`
   files passed with `--evidence` must be valid UTF-8 and must not contain
   bidirectional override or isolate characters (`U+202A`-`U+202E` and

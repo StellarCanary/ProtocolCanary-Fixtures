@@ -199,6 +199,48 @@ class PackLimitsValidationTests(unittest.TestCase):
         finally:
             pack_limits.MAX_FILES = original
 
+    def test_fixtures_beyond_limit_plus_one_are_not_silently_skipped(self) -> None:
+        """More than MAX_FILES + 1 fixtures: every file counts and is validated.
+
+        The collection used to stop at MAX_FILES + 1, so the reported count
+        disagreed with summary.fixtures and later fixtures were never loaded.
+        """
+        original = pack_limits.MAX_FILES
+        try:
+            pack_limits.MAX_FILES = 2
+            # 5 fixtures: well past MAX_FILES + 1 (3).
+            for index in range(1, 6):
+                (self.root / f"f{index}.toml").write_text(
+                    make_valid_fixture(f"p28-xdr-f{index}"), encoding="utf-8", newline="\n"
+                )
+            # A broken fixture past the old skip point must still be diagnosed.
+            (self.root / "z-broken.toml").write_text(
+                make_valid_fixture("p28-xdr-z-broken").replace("protocol = 28", 'protocol = "28"'),
+                encoding="utf-8",
+                newline="\n",
+            )
+
+            report = validate.validate_directory(self.root)
+            count_errors = [e for e in report.error_entries if "file limit" in e.message]
+            self.assertEqual(len(count_errors), 1)
+            # True member count (6 toml files), not the old capped MAX_FILES + 1.
+            self.assertIn("has 6 pack files, over the 2 file limit", count_errors[0].message)
+            # The broken fixture beyond the limit was still validated.
+            type_errors = [
+                e for e in report.error_entries if "'protocol' must be of type int" in e.message
+            ]
+            self.assertEqual(len(type_errors), 1, report.errors)
+
+            # summary.fixtures (what main reports) agrees with the error count.
+            json_doc = validate.build_json_report(report, roots=[self.root], total_files=6)
+            self.assertEqual(json_doc["summary"]["fixtures"], 6)
+            self.assertTrue(
+                any("has 6 pack files" in e["message"] for e in json_doc["errors"]),
+                json_doc["errors"],
+            )
+        finally:
+            pack_limits.MAX_FILES = original
+
     def test_total_size_limit_injected(self) -> None:
         original = pack_limits.MAX_TOTAL_BYTES
         try:

@@ -642,6 +642,51 @@ kind = "simulation-success"
             rep_neg.errors,
         )
 
+    def test_field_line_finds_top_level_keys_before_expect_table(self) -> None:
+        """_field_line is scoped to top-level keys, not [expect]/[[args]] rows."""
+        content = make_soroban_fixture(
+            source_account=self.valid_source,
+            contract_id=self.valid_contract,
+            function="transfer",
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "fixture.toml"
+            path.write_text(content, encoding="utf-8", newline="\n")
+            # Top-level keys resolve to their real lines (1-based, no leading
+            # blank adjustment beyond the template's opening newline).
+            for key in ("id", "source_account", "contract_id", "function"):
+                line = validate._field_line(path, key)
+                self.assertIsInstance(line, int, f"{key} should have a line")
+                text_lines = content.splitlines()
+                self.assertIn(key, text_lines[line - 1])
+                self.assertTrue(text_lines[line - 1].lstrip().startswith(key))
+            # `kind` lives only under [expect], so it is not a top-level field.
+            self.assertIsNone(validate._field_line(path, "kind"))
+
+        # An invalid top-level field still reports the top-level line even
+        # when [expect] also defines `kind`.
+        bad = make_soroban_fixture(
+            source_account=self.valid_source,
+            contract_id=self.valid_contract,
+            function="",
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "fixture.toml"
+            path.write_text(bad, encoding="utf-8", newline="\n")
+            report = validate.Report()
+            fx = validate.load_fixture(path, report)
+            self.assertIsNotNone(fx, report.errors)
+            validate.validate_soroban_body(fx, report)
+            function_errors = [
+                e
+                for e in report.error_entries
+                if "field 'function' must not be empty" in e.message
+            ]
+            self.assertEqual(len(function_errors), 1, report.errors)
+            line = function_errors[0].line
+            self.assertIsInstance(line, int)
+            self.assertIn("function", bad.splitlines()[line - 1])
+
 
 class TestEngineSorobanVerification(unittest.TestCase):
     def test_engine_rejects_four_failing_cases(self) -> None:

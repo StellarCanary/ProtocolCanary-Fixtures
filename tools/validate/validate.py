@@ -754,15 +754,60 @@ def _strip_one_leading_bom(text: str) -> str:
     return text
 
 
+def _multiline_delim_opened_on_line(line: str) -> str | None:
+    """The multiline delimiter ``line`` opens outside a comment, or ``None``.
+
+    Walks the line the way TOML does: ``#`` outside a string ends the line,
+    a single-line string swallows its contents, and ``\"\"\"``/``'''`` either
+    opens a multiline string (odd, unclosed on this line) or opens and closes
+    again (even). Only a still-open delimiter at end of line matters.
+    """
+    index = 0
+    length = len(line)
+    while index < length:
+        character = line[index]
+        if character == "#":
+            return None
+        if character in ('"', "'"):
+            if line[index : index + 3] == character * 3:
+                delimiter = character * 3
+                rest = line[index + 3 :]
+                closing = rest.find(delimiter)
+                if closing == -1:
+                    return delimiter
+                index += 3 + closing + 3
+                continue
+            index += 1
+            while index < length:
+                if character == '"' and line[index] == "\\" and index + 1 < length:
+                    index += 2
+                    continue
+                if line[index] == character:
+                    break
+                index += 1
+            index += 1
+            continue
+        index += 1
+    return None
+
+
 def _field_line(path: Path, key: str) -> int | None:
     """The 1-based line defining top-level ``key`` in ``path``, else ``None``.
 
     Only used for fields the validator has already found must exist (so the
     key is a top-level fixture field, not an arbitrary needle). ``None`` is
     returned when the file cannot be read, exceeds the pack file size limit,
-    or the key is not defined exactly once -- for example it also appears in a
-    comment -- because pointing at the wrong line would mislead more than
-    omitting the line does.
+    or the key is not defined exactly once as a top-level assignment -- for
+    example it also appears in a comment, only inside a ``[table]`` section,
+    or only as text inside a multiline string -- because pointing at the
+    wrong line would mislead more than omitting the line does.
+
+    The scan stops at the first ``[table]``/``[[array]]`` header seen outside
+    a multiline string: every later assignment belongs to that table, so a
+    nested key such as ``kind`` under ``[expect]`` is never reported as a
+    top-level field. Lines inside an open ``\"\"\"``/``'''`` multiline string
+    are skipped, so a value that merely looks like ``id = ...`` or
+    ``[expect]`` cannot be mistaken for a definition or a section header.
 
     The file is read exactly the way ``load_fixture`` reads it (bytes, decoded
     as UTF-8, one leading BOM removed, no newline translation) so the line
@@ -779,7 +824,23 @@ def _field_line(path: Path, key: str) -> int | None:
     except OSError:
         return None
     pattern = re.compile(rf"^[ \t]*{re.escape(key)}[ \t]*=")
-    matches = [n for n, line in enumerate(text.splitlines(), 1) if pattern.match(line)]
+    table_header = re.compile(r"^[ \t]*\[\[?")
+    matches: list[int] = []
+    multiline_delim: str | None = None
+    for lineno, line in enumerate(text.splitlines(), 1):
+        if multiline_delim is not None:
+            if multiline_delim in line:
+                multiline_delim = None
+            continue
+        if pattern.match(line):
+            matches.append(lineno)
+        opened = _multiline_delim_opened_on_line(line)
+        if opened is not None:
+            multiline_delim = opened
+            continue
+        if table_header.match(line):
+            # Past the top-level section: no further top-level keys exist.
+            break
     return matches[0] if len(matches) == 1 else None
 
 
@@ -2324,16 +2385,16 @@ def validate_directory(root: Path, seen_ids: dict[str, Path] | None = None) -> R
     check_symlinks(root, report)
     check_portable_paths(root, report)
 
-    # Collect pack members per CF-02 section 2 and enforce limits.
+    # Collect pack members per CF-02 section 2 and enforce limits. Every
+    # fixture is collected and validated, even when the pack is already over
+    # the file limit: skipping the remainder would hide both the true member
+    # count (which must agree with the caller's summary.fixtures) and any
+    # further diagnostics in the files that were never read.
     pack_members: set[Path] = set()
-    limit_plus_one = pack_limits.MAX_FILES + 1
-
     toml_files: list[Path] = []
     for path in find_fixture_files(root):
         toml_files.append(path)
         pack_members.add(path)
-        if len(toml_files) >= limit_plus_one:
-            break
 
     for path in toml_files:
         try:
@@ -2536,10 +2597,32 @@ def _check_not_future(value: str, now: datetime) -> str | None:
 
 
 def _check_evidence_ref(value: str) -> str | None:
-    if value.startswith("/") or "\\" in value or "\0" in value:
+    """Problem with an ``evidenceRef`` path, or ``None`` when it is acceptable.
+
+    The value is a repository-relative path to a capture or artifact. It must
+    therefore be a path a reviewer can see and a checkout can create: no
+    control, bidirectional or invisible characters (F-048), no absolute or
+    Windows-separator form, no empty/``.``/``..`` segments, and every segment
+    portable to Windows via ``portable_names.check_path`` (F-049). The rules
+    report and never rewrite.
+    """
+    for character in value:
+        # Tab, line feed and carriage return are allowed in fixture text but
+        # never in a path: they cannot name a file a reader could open, and a
+        # newline in a JSON string would split the reference across lines.
+        if (
+            character in ALLOWED_CONTROL_CHARACTERS
+            or _unsafe_character_problem(character) is not None
+        ):
+            return "evidenceRef must not contain control, bidirectional or invisible characters"
+    if value.startswith("/") or "\\" in value:
         return "evidenceRef must be a relative path inside the repository"
     if any(part in ("", ".", "..") for part in value.split("/")):
         return "evidenceRef must not contain empty, '.' or '..' path segments"
+    try:
+        portable_names.check_path(value)
+    except portable_names.PortableNameError as error:
+        return f"evidenceRef {error}"
     return None
 
 
