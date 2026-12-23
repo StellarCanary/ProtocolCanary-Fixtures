@@ -1,5 +1,5 @@
 {
-  "capturedAt": "2026-12-20T13:22:41Z",
+  "capturedAt": "2026-12-23T13:37:02Z",
   "endpointHost": "soroban-testnet.stellar.org",
   "request": {
     "jsonrpc": "2.0",
@@ -25,7 +25,7 @@
         "p90": "100",
         "p95": "200",
         "p99": "200",
-        "transactionCount": "786",
+        "transactionCount": "1020",
         "ledgerCount": 50
       },
       "inclusionFee": {
@@ -40,13 +40,13 @@
         "p60": "100",
         "p70": "100",
         "p80": "100",
-        "p90": "200",
+        "p90": "100",
         "p95": "200",
         "p99": "200",
-        "transactionCount": "88",
+        "transactionCount": "153",
         "ledgerCount": 10
       },
-      "latestLedger": 6349861
+      "latestLedger": 6401872
     }
   }
 }

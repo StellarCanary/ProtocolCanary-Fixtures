@@ -25,6 +25,19 @@ network passphrase, and refuses mismatched results. A captured version
 number is evidence only for that endpoint and timestamp. It is not
 proof that Protocol 30's XDR and other features work.
 
+## Latest-ledger response shape
+
+`p30-rpc-get-latest-ledger` exercises the read-only `getLatestLedger` method.
+Its matched Testnet evidence asserts that the response's `protocolVersion` is
+30, `id` is a string, and `sequence` is numeric. It does not pin the ledger ID,
+sequence value, close time, or any other changing ledger data. The RPC response
+contract exposes `protocolVersion`; the fresh capture records that field as
+well. `friendbotUrl` is asserted absent because it belongs to `getNetwork`,
+not `getLatestLedger`.
+
+This proves only the selected response shape from the captured Testnet
+endpoint and time, not complete Protocol 30 compatibility or ledger semantics.
+
 ## Health and fee-stats response shapes
 
 The same run checks two response shapes:

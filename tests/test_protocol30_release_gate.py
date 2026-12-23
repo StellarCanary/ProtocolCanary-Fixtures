@@ -63,6 +63,26 @@ class Protocol30ReleaseEvidenceTests(unittest.TestCase):
                 self.assert_rejected("does not match its fixture assertion")
             path.write_bytes(original)
 
+    def test_latest_ledger_capture_is_checked(self):
+        path = self.version.with_name("get-latest-ledger.json")
+        original = path.read_bytes()
+        self.mutate(
+            path,
+            lambda c: c["response"]["result"].update(protocolVersion=29),
+        )
+        self.assert_rejected("does not match its fixture assertion")
+        path.write_bytes(original)
+
+    def test_latest_ledger_record_must_link_its_own_capture(self):
+        record = self.record.with_name("p30-rpc-get-latest-ledger.live-read-only.json")
+        self.mutate(
+            record,
+            lambda r: r.update(
+                evidenceRef="protocol-30/evidence/live/testnet/captures/get-version-info.json"
+            ),
+        )
+        self.assert_rejected("exact raw capture")
+
     def test_paged_captures_must_answer_the_fixture_request(self):
         changes = {
             "another cursor": lambda c: c["request"]["params"]["pagination"].update(cursor="1"),

@@ -21,6 +21,7 @@ existing Protocol 29 pack and its historical evidence remain unchanged.
 | [`p30-rpc-version-info-protocol-30`](rpc/p30-rpc-version-info-protocol-30.toml) | rpc | - | `getVersionInfo.protocolVersion` equals 30 |
 | [`p30-rpc-health-shape`](rpc/p30-rpc-health-shape.toml) | rpc | - | `getHealth.status` is `healthy`; `latestLedger`, `oldestLedger` and `ledgerRetentionWindow` are integers |
 | [`p30-rpc-fee-stats-shape`](rpc/p30-rpc-fee-stats-shape.toml) | rpc | - | `getFeeStats` has `sorobanInclusionFee` and `inclusionFee` objects and an integer `latestLedger` |
+| [`p30-rpc-get-latest-ledger`](rpc/p30-rpc-get-latest-ledger.toml) | rpc | - | `getLatestLedger` reports protocol 30, a string ledger ID and an integer sequence |
 | [`p30-rpc-get-ledgers-bounded-page`](rpc/p30-rpc-get-ledgers-bounded-page.toml) | rpc | - | `getLedgers` answers a caught-up cursor with an array, integer ledger bounds and the same cursor |
 | [`p30-rpc-get-transactions-bounded-page`](rpc/p30-rpc-get-transactions-bounded-page.toml) | rpc | - | `getTransactions` answers a caught-up cursor with an array, integer ledger bounds and the same cursor |
 | [`p30-xdr-cap0084-muxed-contract-address-roundtrip`](xdr/cap-0084/p30-xdr-cap0084-muxed-contract-address-roundtrip.toml) | xdr | cap-0084 | A `ScVal` containing `SC_ADDRESS_TYPE_MUXED_CONTRACT` round-trips with the CAP-84 `id` and `contractId` fields |
