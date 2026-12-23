@@ -17,7 +17,7 @@ from tools.validate import validate
 ROOT = Path(__file__).resolve().parents[1]
 PACK = ROOT / "protocol-30"
 FIXTURE_ID = "p30-soroban-cap84-muxed-contract-address"
-FIXTURE = PACK / "soroban" / f"{FIXTURE_ID}.toml"
+FIXTURE = PACK / "soroban" / "cap-0084" / f"{FIXTURE_ID}.toml"
 CAPTURE = PACK / "evidence" / "live" / "testnet" / "soroban" / "captures" / f"{FIXTURE_ID}.json"
 LIVE_RECORD = PACK / "soroban" / "evidence" / "records" / f"{FIXTURE_ID}.json"
 CONTRACT_HASH = hashlib.sha256(b"protocol-canary-cap84-muxed-contract-argument").digest()
@@ -97,7 +97,7 @@ class Protocol30Cap84MuxedContractAddressTests(unittest.TestCase):
         entry = next(item for item in registry["fixtures"] if item["id"] == FIXTURE_ID)
         self.assertEqual(
             entry["path"],
-            f"soroban/{FIXTURE_ID}.toml",
+            f"soroban/cap-0084/{FIXTURE_ID}.toml",
         )
         self.assertEqual(entry["sha256"], hashlib.sha256(FIXTURE.read_bytes()).hexdigest())
 
