@@ -222,8 +222,8 @@ contains test vectors under `tests/vectors/` (some deliberately invalid) that
 the loader would attempt to parse as fixtures, causing the run to fail.
 See README.md "Repository relationship" for details.
 
-Once this repository holds more than one populated protocol pack (see the
-`protocol-27/` pack, expected to be populated eventually), a run scoped with
+Once this repository holds more than one populated protocol pack (as it does
+with `protocol-27/` and `protocol-28/`), a run scoped with
 `--protocol` over a staging directory containing multiple `protocol-NN/`
 directories reports fewer fixtures than the tree contains, and a mostly
 skipped run is **not** a validation failure. Do not read a low fixture count
@@ -454,7 +454,7 @@ Quick reference for what contributors hit most often. Each line is the error as
 | `field 'expected_base64' is only allowed for kind 'encode-equals', not 'roundtrip'` | `expected_base64` states the expected encoding, and only an `encode-equals` fixture has one; the loader rejects the field for every other kind. Use `kind = "encode-equals"`, or drop the field. |
 | `registry output must be outside the pack directory` | Registry files are generated into temporary locations and are not fixture source files. Use `python3 tools/registry/generate.py protocol-30 --output "$TMPDIR/registry.json"` or `--stdout`; do not add a registry to the pack. |
 | The generated registries differ between runs | Check for files changing during generation or nondeterministic generator behavior. CI requires two isolated outputs to be byte-identical and validates the registry against the current fixtures and payloads. |
-| Need an empty registry example | Protocol 27 is currently an intentionally empty pack. To inspect its schema-valid empty registry, run `python3 tools/registry/generate.py protocol-27 --allow-empty --protocol 27 --stdout`. This command does not add or verify any Protocol 27 fixture behavior. |
+| Need an empty registry example | Point the generator at an empty directory outside the repository: `python3 tools/registry/generate.py "$TMPDIR/empty-pack" --allow-empty --protocol 29 --stdout`. This command does not add or verify any fixture behavior. |
 | `missing required field '...'` with no obvious cause | Historically a typo'd duplicate of the intended field (e.g. `soure_reference`). Unknown keys are now rejected outright and named — see [Unknown top-level fields](#unknown-top-level-fields). |
 
 `make check` runs these in CI's order (`lint` → `format-check` → `validate` → `registry-check` → `test`) and

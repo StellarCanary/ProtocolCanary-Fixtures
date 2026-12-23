@@ -1,0 +1,13 @@
+{
+  "verificationVersion": 1,
+  "fixtureId": "p27-xdr-transaction-envelope-soroban-auth-with-delegates-truncated",
+  "fixtureSha256": "3c9b6b70116e73437c21efda6235e4f8cb5f132296fce3a30adad3e89caa9ca3",
+  "method": "structural",
+  "checkedAt": "2026-12-23T11:54:08Z",
+  "verifier": {
+    "name": "protocolcanary-fixtures-validate",
+    "version": "unknown"
+  },
+  "outcome": "matched",
+  "evidenceRef": null
+}

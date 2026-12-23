@@ -311,30 +311,6 @@ class Protocol28PackTests(unittest.TestCase):
             self.assertNotIn("cap-0086", fx.data.get("category", "").lower(), fx.path)
             self.assertNotIn("CAP-0086", fx.data.get("source_reference", ""), fx.path)
 
-    def test_protocol_27_pack_has_no_fixtures_yet(self) -> None:
-        p27 = REPO_ROOT / "protocol-27"
-        self.assertEqual(validate.find_fixture_files(p27), [])
-        readme = p27 / "README.md"
-        self.assertTrue(
-            readme.is_file()
-            and "intentionally empty" in readme.read_text(encoding="utf-8").lower(),
-            "protocol-27/README.md must state the pack is intentionally empty",
-        )
-
-        # protocol-27/README.md documents the pack as intentionally empty as a
-        # matter of policy (no placeholder fixtures). The *.toml-only check
-        # above cannot see stray non-fixture content — an accidentally
-        # committed scratch file, a draft fixture saved with the wrong
-        # extension, or a leftover subdirectory — so assert the documented
-        # invariant directly: the pack's only file is README.md and every
-        # directory inside it is empty.
-        self.assertEqual(
-            sorted(p.relative_to(p27).as_posix() for p in p27.rglob("*") if p.is_file()),
-            ["README.md"],
-        )
-        non_empty_dirs = [p for p in p27.rglob("*") if p.is_dir() and any(p.iterdir())]
-        self.assertEqual(non_empty_dirs, [])
-
     def test_no_fixture_files_outside_allowed_subdirectories(self) -> None:
         allowed_dirs = {"xdr", "rpc", "soroban"}
         for toml_path in PACK.rglob("*.toml"):

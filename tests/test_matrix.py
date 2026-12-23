@@ -71,8 +71,8 @@ class ShippedMatrixTests(MatrixCase):
         target = (MATRIX_PATH.parent / self.matrix["$schema"]).resolve()
         self.assertEqual(target, SCHEMA_PATH.resolve())
 
-    def test_it_covers_protocols_28_29_and_30(self) -> None:
-        self.assertEqual(set(self.matrix["protocols"]), {"28", "29", "30"})
+    def test_it_covers_protocols_27_28_29_and_30(self) -> None:
+        self.assertEqual(set(self.matrix["protocols"]), {"27", "28", "29", "30"})
 
     def test_every_protocol_has_every_component(self) -> None:
         for protocol, section in self.matrix["protocols"].items():
@@ -101,7 +101,7 @@ class ShippedMatrixTests(MatrixCase):
     def test_every_pack_with_fixtures_has_a_matrix_section(self) -> None:
         for pack in sorted(REPO_ROOT.glob("protocol-*")):
             if not pack.is_dir() or not any(pack.rglob("*.toml")):
-                continue  # a pack with no fixtures (protocol-27) has no baseline
+                continue  # a pack with no fixtures has no baseline
             number = pack.name.removeprefix("protocol-")
             self.assertIn(number, self.matrix["protocols"], pack.name)
 

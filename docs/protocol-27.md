@@ -27,27 +27,17 @@ and a new credential type,
 new `ENVELOPE_TYPE_SOROBAN_AUTHORIZATION_WITH_ADDRESS` envelope that explicitly
 binds the payload to the top-level account address.
 
-**What this pack tests.** Nothing, yet. This is a deliberate, documented gap,
-not an oversight.
+**What this pack tests.** The credential structure only: a Soroban
+`TransactionEnvelope` carrying `SOROBAN_CREDENTIALS_ADDRESS_WITH_DELEGATES`
+credentials round-trips byte for byte with one nested delegate and with none,
+and two malformed delegate vectors are rejected. Each fixture was produced with
+the official Stellar CLI and checked by the repository's independent codec.
 
-**Why there is no fixture.**
-CAP-0071-01 is authorization semantics, not a new top-level XDR type. Testing
-it for real requires either:
-
-- a well-formed `SorobanCredentials` / `SorobanAuthorizationEntry` encoding
-  whose bytes were derived from an authoritative source (the official
-  `stellar-xdr` / `stellar-base` crate or the official CLI) and observed
-  through the RPC surface or a live simulation, **or**
-- a Soroban simulation that exercises `__check_auth` delegation end-to-end.
-
-As of this pack's release that work has not been done in this repository. This
-repository does not add a fixture that merely asserts a credential type name or
-a host-function existence from the CAP text — that would be the kind of
-unverified claim the no-fabrication rule in `CONTRIBUTING.md` exists to
-prevent.
-
-This gap closes once someone does that verification against an authoritative
-source and wires it through a supported surface.
+**What it does not test.** The two host functions, the
+`ENVELOPE_TYPE_SOROBAN_AUTHORIZATION_WITH_ADDRESS` signature payload and
+`__check_auth` delegation. This repository adds no fixture that merely asserts
+a host-function existence from the CAP text, and none of these was observed on
+a network.
 
 **Source.**
 [CAP-0071-01](https://github.com/stellar/stellar-protocol/blob/master/core/cap-0071-01.md)
@@ -65,15 +55,16 @@ explicitly includes the signer's address, closing a narrow cross-account replay
 window that required both shared private keys across accounts and an invocation
 payload that does not otherwise bind the signer address.
 
-**What this pack tests.** Nothing, yet. Same reason as CAP-0071-01: this is
-authorization-semantics behavior, and no fixture in this repository has yet
-been verified against an authoritative source for Protocol 27.
+**What this pack tests.** The credential structure only: a Soroban
+`TransactionEnvelope` carrying `SOROBAN_CREDENTIALS_ADDRESS_V2` credentials
+round-trips byte for byte. V2 has the payload of the existing
+`SOROBAN_CREDENTIALS_ADDRESS` arm under a new discriminant (2), so the fixture
+is the Protocol 28 address fixture with that one change, produced with the
+official Stellar CLI.
 
-**Why there is no fixture.** The existing `SOROBAN_CREDENTIALS_ADDRESS` type
-remains valid until Protocol 28; the V2 type is an alternative, not a new wire
-union arm at the XDR level. Asserting its correctness requires a concrete,
-authoritatively-derived credential encoding and a surface that can observe it —
-exactly what this pack does not yet have.
+**What it does not test.** That the signature payload binds the signer's
+address. That is host behavior, and no fixture here builds or verifies a
+signature payload or observes a network.
 
 **Source.**
 [CAP-0071-02](https://github.com/stellar/stellar-protocol/blob/master/core/cap-0071-02.md)
@@ -84,12 +75,10 @@ and the
 
 - **Any live-network assertion.** Every fixture in this repository that makes a
   live-network claim records exactly when and against which endpoint it was
-  verified in its header comment. This pack has none yet, so it makes none.
-- **Any XDR round-trip for these CAPs.** CAP-0071-01/02 do not add new
-  top-level XDR types the way CAP-0083 and CAP-0085 do; they change the shape
-  of existing Soroban credential/authorization payloads. That is a subtler
-  observation problem, and this repository has not verified it yet for Protocol
-  27.
+  verified in its header comment. The Protocol 27 fixtures make none.
+- **Signature payloads and host functions.** See the two sections above.
+- **The create-contract authorization function arms**, which the repository's
+  independent codec does not implement.
 
 ## Relationship to `protocol-28/`
 
@@ -99,7 +88,5 @@ are directly observable through the XDR surface `Protocol-Canary`'s `canary-xdr`
 crate already supports, plus a live RPC identity check and a Soroban simulation
 smoke test that were straightforward to verify live against testnet.
 
-Protocol 27's changes are more authorization-semantics-heavy and less amenable
-to a pure XDR round-trip assertion without additional upstream verification work.
-When that work is done against an authoritative source, this document will be
-replaced with a populated pack and a corresponding fixture inventory.
+The Protocol 27 fixtures reuse the crate-produced Soroban envelope of
+`protocol-28/` as their starting point and change only the credentials.

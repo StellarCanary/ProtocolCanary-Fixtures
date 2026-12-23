@@ -1,0 +1,65 @@
+# Protocol 27 / TransactionEnvelope: A Soroban `TransactionEnvelope` with `SOROBAN_CREDENTIALS_ADDRESS_WITH_DELEGATES` credentials and no delegates round-trips byte-for-byte
+#
+# What this tests:
+# the same envelope with `SOROBAN_CREDENTIALS_ADDRESS_WITH_DELEGATES`
+# credentials and an empty delegate vector (count 0).
+#
+# Why it matters:
+# An empty `delegates<>` is the smallest valid value of the arm and the
+# boundary of the vector. A decoder that requires at least one delegate
+# rejects it; one that skips the count word entirely reads the first word of
+# the root invocation as the count.
+#
+# Definitions (stellar/stellar-xdr at tag v27.0, commit 68fa1ac55692f68ad2a2ca549d0a283273554439):
+#
+#   * `union TransactionEnvelope` — Stellar-transaction.x lines 1002-1011;
+#   * `struct InvokeHostFunctionOp` — lines 623-634 (`auth` is `SorobanAuthorizationEntry auth<>`);
+#   * `struct SorobanAuthorizationEntry` — lines 610-614; `union SorobanCredentials` — lines 593-604;
+#     `enum SorobanCredentialsType` — lines 585-591; `struct SorobanAddressCredentials` — lines 564-570;
+#   * `struct SorobanDelegateSignature` — lines 572-577; `struct SorobanAddressCredentialsWithDelegates` — lines 579-583;
+#   * `struct SorobanAuthorizedInvocation` — lines 558-562;
+#   * `union SCVal` — Stellar-contract.x line 229; `union SCAddress` — Stellar-contract.x line 194.
+#
+# Expected result and where it comes from: kind = "roundtrip" means a
+# decoder must accept this envelope and re-encoding it must reproduce
+# value_base64 byte for byte, not merely an equal value. The official CLI
+# did both for this exact value.
+#
+# Generated and checked on 2026-12-23 (UTC) with the official Stellar CLI
+# (`stellar 30.0.1`, which embeds `stellar-xdr 30.0.0`). The `stellar xdr`
+# subcommands decode and encode `TransactionEnvelope` and know both new
+# credential arms, so no byte here was assembled by hand. The starting point
+# is the crate-produced envelope in
+# p28-xdr-transaction-envelope-soroban-auth-address-nested.toml, decoded to
+# JSON with `stellar xdr decode`; the credentials are replaced by `address_with_delegates` with the same address credentials and no delegates; the result was
+# serialised with `stellar xdr encode --output single-base64`.
+# The Protocol 27 definitions (tag v27.0, commit above) were read and declare
+# the same three structures as the version the CLI embeds, so the layout used
+# is the one Protocol 27 defines. The check that the CLI itself accepts the
+# encoding and re-encodes it identically was run on this exact value.
+#
+# Is it deterministic: yes. Nothing here uses randomness, a clock or a network.
+#
+# Every payload byte is a synthetic structural value, not a capture of a real
+# network object: the addresses are the fixed placeholder accounts and
+# contracts of the fixture this derives from, the signature bytes are
+# repeated 0xab, 0xcd, 0x66 and 0x99 filler, and the numbers are fixed
+# placeholders. No secret key is used or represented anywhere. The
+# signatures do not sign anything.
+#
+# This is a structural fixture. It says the bytes are well formed under the
+# Protocol 27 definitions. It does not say a Protocol 27 network accepts the
+# authorization, and nothing here was submitted to or observed on any network.
+#
+# Definition: https://github.com/stellar/stellar-xdr/blob/68fa1ac55692f68ad2a2ca549d0a283273554439/Stellar-transaction.x
+
+id = "p27-xdr-transaction-envelope-soroban-auth-with-delegates-empty"
+protocol = 27
+surface = "xdr"
+category = "transaction-envelope"
+description = "A Soroban `TransactionEnvelope` with `SOROBAN_CREDENTIALS_ADDRESS_WITH_DELEGATES` credentials and no delegates round-trips byte-for-byte"
+source_reference = "https://github.com/stellar/stellar-xdr/blob/68fa1ac55692f68ad2a2ca549d0a283273554439/Stellar-transaction.x"
+
+type = "TransactionEnvelope"
+kind = "roundtrip"
+value_base64 = "AAAAAgAAAAB3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3dwADDUAAAAAAADS/FQAAAAAAAAAAAAAAAQAAAAAAAAAYAAAAAAAAAAGrq6urq6urq6urq6urq6urq6urq6urq6urq6urq6urqwAAAAVoZWxsbwAAAAAAAAEAAAAPAAAAAWEAAAAAAAACAAAAAwAAAAAAAAAAEREREREREREREREREREREREREREREREREREREREREREAAAAAAAAQkgAS1ocAAAAQAAAAAQAAAAEAAAARAAAAAQAAAAIAAAAPAAAACnB1YmxpY19rZXkAAAAAAA0AAAAgZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmYAAAAPAAAACXNpZ25hdHVyZQAAAAAAAA0AAABAmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmQAAAAAAAAAAAAAAAaurq6urq6urq6urq6urq6urq6urq6urq6urq6urq6urAAAABWhlbGxvAAAAAAAAAQAAAA8AAAABYQAAAAAAAAEAAAAAAAAAAc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3NAAAABWlubmVyAAAAAAAAAQAAAAMAAAACAAAAAAAAAAAAAAAAAAAAAaurq6urq6urq6urq6urq6urq6urq6urq6urq6urq6urAAAABWhlbGxvAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAD6AAAAGQAAABkAAAAAAAAA+gAAAABiIiIiAAAAECIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiI"
