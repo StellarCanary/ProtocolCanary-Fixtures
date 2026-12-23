@@ -336,7 +336,7 @@
                   ]
                 },
                 "value": {
-                  "description": "Payload for the declared kind. Required for every kind except void; ignored for void. Type and constraints per kind (mirrored by tools/validate/validate.py): bool = boolean; u32/i32/u64/i64/duration/timepoint = integer in the documented range; u128/i128/u256/i256 = decimal or 0x-prefixed hex string within the 128/256-bit range; symbol = 0-32 characters from [A-Za-z0-9_]; string = string; bytes = 0x-prefixed even-length hex or canonical padded base64; address = 56-character G.../C... strkey (secret seeds rejected); vec = array of { kind, value } tables; map = array of { key, value } tables whose key/value are themselves { kind, value } tables. Nested vec/map containers are limited to 8 levels."
+                  "description": "Payload for the declared kind. Required for every kind except void; ignored for void. Type and constraints per kind (mirrored by tools/validate/validate.py): bool = boolean; u32/i32/u64/i64/duration/timepoint = integer in the documented range; u128/i128/u256/i256 = decimal or 0x-prefixed hex string within the 128/256-bit range; symbol = 0-32 characters from [A-Za-z0-9_]; string = string; bytes = 0x-prefixed even-length hex or canonical padded base64; address = 56-character G.../C... or 69-character M.../W... strkey (secret seeds rejected); vec = array of { kind, value } tables; map = array of { key, value } tables whose key/value are themselves { kind, value } tables. Nested vec/map containers are limited to 8 levels."
                 }
               },
               "allOf": [

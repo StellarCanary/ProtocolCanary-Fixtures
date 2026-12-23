@@ -1,9 +1,9 @@
 # Protocol 30 fixture pack
 
 This pack has two separate kinds of evidence: offline structural XDR vectors
-for selected CAP-84 and CAP-88 types, and live Testnet RPC checks of the
-protocol identity, the `getHealth` and `getFeeStats` shapes and two paged
-response shapes.
+for selected CAP-84 and CAP-88 types, live Testnet RPC checks of the protocol
+identity and selected response shapes, and read-only Soroban simulation
+observations.
 The offline vectors are synthetic, deterministic byte encodings. They do not
 come from a network capture and do not establish consensus validity or live
 protocol behavior. The live fixtures verify only the observed RPC protocol
@@ -11,10 +11,10 @@ identity and the asserted response fields at the captured Testnet endpoint and
 time.
 
 Together these fixtures do not establish complete Protocol 30 compatibility.
-They do not verify CAP-84 host behavior, CAP-88 consensus signatures or ledger
-semantics, Soroban execution, RPC behavior beyond the asserted fields, or
-Mainnet. The existing Protocol 29 pack and its historical evidence remain
-unchanged.
+They do not verify general CAP-84 host behavior, CAP-88 consensus signatures or
+ledger semantics, RPC behavior beyond the asserted fields, or Mainnet. The
+Soroban observations cover only their documented calls and outcomes. The
+existing Protocol 29 pack and its historical evidence remain unchanged.
 
 | Fixture | Surface | CAP | What it proves |
 | --- | --- | --- | --- |
@@ -24,6 +24,7 @@ unchanged.
 | [`p30-rpc-get-ledgers-bounded-page`](rpc/p30-rpc-get-ledgers-bounded-page.toml) | rpc | - | `getLedgers` answers a caught-up cursor with an array, integer ledger bounds and the same cursor |
 | [`p30-rpc-get-transactions-bounded-page`](rpc/p30-rpc-get-transactions-bounded-page.toml) | rpc | - | `getTransactions` answers a caught-up cursor with an array, integer ledger bounds and the same cursor |
 | [`p30-xdr-cap0084-muxed-contract-address-roundtrip`](xdr/cap-0084/p30-xdr-cap0084-muxed-contract-address-roundtrip.toml) | xdr | cap-0084 | A `ScVal` containing `SC_ADDRESS_TYPE_MUXED_CONTRACT` round-trips with the CAP-84 `id` and `contractId` fields |
+| [`p30-soroban-cap84-muxed-contract-address`](soroban/p30-soroban-cap84-muxed-contract-address.toml) | soroban | cap-0084 | A valid `W...` argument reaches native SAC `balance()`; the observed simulation error is `Error(Value, UnexpectedType)` |
 | [`p30-xdr-cap0084-ledger-entry-muxed-contract-id-zero`](xdr/cap-0084/p30-xdr-cap0084-ledger-entry-muxed-contract-id-zero.toml) | xdr | cap-0084 | A `CONTRACT_DATA` `LedgerEntry` whose `contract` is `SC_ADDRESS_TYPE_MUXED_CONTRACT` with `id` 0 round-trips |
 | [`p30-xdr-cap0084-ledger-entry-muxed-contract-id-u64-max`](xdr/cap-0084/p30-xdr-cap0084-ledger-entry-muxed-contract-id-u64-max.toml) | xdr | cap-0084 | The same `LedgerEntry` with `id` `u64::MAX` round-trips |
 | [`p30-xdr-cap0084-contract-executable-external-ref-muxed-owner-id-zero`](xdr/cap-0084/p30-xdr-cap0084-contract-executable-external-ref-muxed-owner-id-zero.toml) | xdr | cap-0084 | A `ContractExecutable::ExternalRef` whose muxed-contract owner has `id` 0 round-trips |

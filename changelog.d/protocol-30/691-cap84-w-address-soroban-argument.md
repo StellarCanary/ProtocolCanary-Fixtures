@@ -1,0 +1,1 @@
+- Add a Protocol 30 Soroban fixture and live simulation evidence for a CAP-84 `W...` address argument; align address schema validation with the Engine's supported StrKey variants.
