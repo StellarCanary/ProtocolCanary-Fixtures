@@ -554,18 +554,19 @@ python3 tools/coverage/report.py [--format {text,json}] [--validator PATH] [pack
 
 ## `tools/evidence/freshness.py`
 
-Report verification freshness and flag stale evidence records.
+Report verification freshness and flag stale evidence records. Each record file is decoded with the repository's strict JSON loader (`load_json` from the common `json_strict` module): invalid JSON, a repeated object key or a parser-limit failure is reported for that file only and never aborts the scan of the remaining records.
 
 ### Synopsis
 
 ```bash
-python3 tools/evidence/freshness.py [--strict] [paths ...]
+python3 tools/evidence/freshness.py [--strict] [--format {text,json}] [paths ...]
 ```
 
 ### Options
 
 - `-h`, `--help`: show this help message and exit
 - `--strict`: exit with code 1 if any stale (>90d) records exist
+- `--format {text,json}`: output format (default: `text`); `json` prints one deterministic JSON document (sorted keys, stable ordering, no run timestamp) on stdout and nothing on stderr, so two runs over the same tree are byte-identical
 - `paths ...`: directories or record files to evaluate (default: searches `protocol-*/evidence/records`)
 
 ### Exit Codes
@@ -573,13 +574,13 @@ python3 tools/evidence/freshness.py [--strict] [paths ...]
 | Exit Code | Meaning |
 |---|---|
 | `0` | Success. |
-| `1` | Stale records found with `--strict`. |
+| `1` | Stale records found with `--strict`, a path that does not exist, or a record that could not be read or parsed. |
 | `2` | Command-line syntax error. |
 
 ### Output Streams
 
-- **stdout**: freshness report; help text when `--help` is invoked.
-- **stderr**: error diagnostics.
+- **stdout**: In text format: freshness table and summary line. In JSON format: a single structured JSON document with `records`, `errors` and `summary`. Help text when `--help` is invoked.
+- **stderr**: In text format: error diagnostics. In JSON format: nothing; the same conditions are reported by the document and the exit code.
 
 ---
 

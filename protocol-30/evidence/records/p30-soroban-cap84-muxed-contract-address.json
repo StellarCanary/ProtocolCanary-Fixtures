@@ -1,0 +1,13 @@
+{
+  "verificationVersion": 1,
+  "fixtureId": "p30-soroban-cap84-muxed-contract-address",
+  "fixtureSha256": "465fe8b8c57264efdc405c004c65ef666da17bedeaaa72aabe984c2e3e82e40d",
+  "method": "structural",
+  "checkedAt": "2026-12-23T13:31:24Z",
+  "verifier": {
+    "name": "protocolcanary-fixtures-validate",
+    "version": "unknown"
+  },
+  "outcome": "matched",
+  "evidenceRef": null
+}

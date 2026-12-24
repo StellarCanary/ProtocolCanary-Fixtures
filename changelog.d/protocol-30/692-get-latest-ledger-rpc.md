@@ -1,0 +1,1 @@
+- Add Protocol 30 `getLatestLedger` response-shape coverage, fresh read-only Testnet evidence, and release-gate checks for the fixture.

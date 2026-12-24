@@ -3,10 +3,10 @@
   "fixtureId": "p30-rpc-fee-stats-shape",
   "fixtureSha256": "009d4490a4a9108eaa3293463998b3002369fab794ef28dcae6bdd3d97788164",
   "method": "live-read-only",
-  "checkedAt": "2026-12-20T13:22:41Z",
+  "checkedAt": "2026-12-23T13:37:02Z",
   "verifier": {
     "name": "protocolcanary-fixtures-capture-live",
-    "version": "unknown"
+    "version": "6e86c16eb15d787a250e8a31540efe22e9d25396"
   },
   "outcome": "matched",
   "network": {

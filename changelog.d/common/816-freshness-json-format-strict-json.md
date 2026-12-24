@@ -1,0 +1,1 @@
+- `tools/evidence/freshness.py` decodes evidence records with `tools.common.json_strict.load_json` (invalid JSON, duplicate object keys and parser-limit failures are reported per file without aborting the scan) and adds `--format {text,json}` for a deterministic machine-readable report (#816).
