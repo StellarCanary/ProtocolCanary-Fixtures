@@ -1,0 +1,50 @@
+# Protocol 28 / ScVal: an `SCV_EXECUTABLE_TAG` whose payload is not valid UTF-8 is rejected.
+#
+# What this tests:
+# a decoder that maps an `SCString` to text must reject the two payload bytes 0xC3 0x28. 0xC3 opens
+# a two-byte UTF-8 sequence, but 0x28 ("(") is not a continuation byte, so the sequence is invalid.
+# The framing is otherwise perfect: discriminant 22, length 2, the two payload bytes and two
+# zero pad bytes (12 bytes in all), so the only defect is the encoding of the text.
+#
+# Why it matters:
+# `SCString` is declared as `string<>`, which XDR defines as bytes; the encoding rule lives above the
+# wire format. A decoder that silently accepted (or lossily replaced) these bytes would let two
+# different byte strings decode to the same text. The valid-UTF-8 counterpart is
+# p28-xdr-scval-executable-tag-string.toml.
+#
+# Definitions (stellar/stellar-xdr at tag v28.0, commit 9c9c145953e80990d6ff1ae3a6a973a0ce6d0694):
+#
+#   * `typedef string SCString<>;` -- Stellar-contract.x line 10;
+#   * `enum SCValType` -- Stellar-contract.x lines 26-81; `union SCVal` -- lines 254-316.
+#
+# Malformation rule (documented, deterministic):
+# the framing of p28-xdr-scval-executable-tag-string.toml with the payload replaced by the two bytes 0xC3 0x28 and the length set to 2.
+#
+# Expected result and where it comes from: kind = "decode-failure". The pack's independent codec,
+# tests/scval_xdr.py, rejects this value with an XdrDecodeError ("SCV_EXECUTABLE_TAG payload is not valid UTF-8"), and
+# tests/test_scval_v28_schema_fixtures.py asserts that. Be precise about the scope of this claim: the
+# official `stellar-xdr` 28.0.0 crate does NOT reject these bytes. Checked offline on 2026-12-22 (UTC) with
+# rustc 1.98.1 (48a229cea 2026-09-01): `ScVal::from_xdr(.., Limits::none())` returns Ok for this input,
+# because the crate stores an `ScString` as raw bytes. This fixture therefore records a pack-level rule
+# (an `SCString` carried as text must be valid UTF-8), not crate or network behavior, and makes no claim
+# that a Soroban host rejects or accepts it. The value was built with:
+#
+#   ScVal::ExecutableTag(ScString::try_from(vec![0xC3, 0x28]).unwrap())
+#
+# Is it deterministic: Yes. A fixed value; no randomness, clock or network.
+#
+# Every byte is a synthetic structural value, not a capture of a real network object, and nothing
+# here was observed on a network or accepted by a host.
+#
+# Definition: https://github.com/stellar/stellar-xdr/blob/9c9c145953e80990d6ff1ae3a6a973a0ce6d0694/Stellar-contract.x
+
+id = "p28-xdr-scval-executable-tag-invalid-utf8"
+protocol = 28
+surface = "xdr"
+category = "scval"
+description = "An `ScVal::ExecutableTag` whose payload is the invalid UTF-8 bytes 0xC3 0x28 is correctly rejected by the pack's decoder, not silently accepted"
+source_reference = "https://github.com/stellar/stellar-xdr/blob/9c9c145953e80990d6ff1ae3a6a973a0ce6d0694/Stellar-contract.x"
+
+type = "ScVal"
+kind = "decode-failure"
+value_base64 = "AAAAFgAAAALDKAAA"
