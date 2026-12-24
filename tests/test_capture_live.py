@@ -21,6 +21,7 @@ import tempfile
 import unittest
 import urllib.error
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -1588,6 +1589,224 @@ class PagedCaptureTests(unittest.TestCase):
             self.assertEqual(written, [target])
             self.assertEqual(spy.call_count, 1)
             self.assertTrue(target.is_file())
+
+
+class LocalEndpointGuardTests(unittest.TestCase):
+    """A local endpoint is one plain loopback URL, nothing else (#814).
+
+    Credentials (``user:pass@``), a query string and a fragment are refused
+    before any call is made, so the endpoint URL a run calls can never carry
+    a secret or a part of the URL that is not the loopback host. The scheme
+    and loopback rules that were already there are unchanged.
+    """
+
+    def setUp(self) -> None:
+        scratch = tempfile.TemporaryDirectory()
+        self.addCleanup(scratch.cleanup)
+        self.output = Path(scratch.name) / "live"
+
+    def test_a_plain_loopback_url_still_resolves(self) -> None:
+        for url, host in (
+            ("http://127.0.0.1:8099", "127.0.0.1"),
+            ("http://localhost:8099", "localhost"),
+            ("http://[::1]:8099", "::1"),
+            ("http://127.0.0.1:8099/rpc", "127.0.0.1"),
+            # A percent-encoded delimiter is part of the path, not one.
+            ("http://127.0.0.1:8099/r%3Fq%23r", "127.0.0.1"),
+            # An '@' inside the path is not userinfo.
+            ("http://127.0.0.1:8099/a@b", "127.0.0.1"),
+        ):
+            with self.subTest(url=url):
+                endpoint = capture_live.resolve_endpoint(None, url)
+                self.assertEqual(endpoint.host, host)
+                self.assertEqual(endpoint.network, "local-mock")
+                self.assertEqual(endpoint.url, url)
+                self.assertIsNone(endpoint.expected_passphrase)
+
+    def test_credentials_in_a_local_endpoint_are_refused(self) -> None:
+        for url in (
+            "http://user:pass@127.0.0.1:8099",
+            "http://user@127.0.0.1:8099",
+            "http://:secret@127.0.0.1:8099",
+            "http://@127.0.0.1:8099",
+            "http://user:pass@[::1]:8099",
+            "http://p%40ss@localhost:8099",
+        ):
+            with self.subTest(url=url):
+                with self.assertRaisesRegex(capture_live.CaptureError, "credentials"):
+                    capture_live.resolve_endpoint(None, url)
+
+    def test_a_query_string_in_a_local_endpoint_is_refused(self) -> None:
+        for url in (
+            "http://127.0.0.1:8099?token=abc",
+            "http://127.0.0.1:8099?",
+            "http://localhost:8099/rpc?a=1&b=2",
+            "http://[::1]:8099?limit=1",
+        ):
+            with self.subTest(url=url):
+                with self.assertRaisesRegex(capture_live.CaptureError, "query string"):
+                    capture_live.resolve_endpoint(None, url)
+
+    def test_a_fragment_in_a_local_endpoint_is_refused(self) -> None:
+        for url in (
+            "http://127.0.0.1:8099#section",
+            "http://127.0.0.1:8099/rpc#",
+            "http://localhost:8099#?not-a-query",
+        ):
+            with self.subTest(url=url):
+                with self.assertRaisesRegex(capture_live.CaptureError, "fragment"):
+                    capture_live.resolve_endpoint(None, url)
+
+    def test_the_rejections_leave_the_scheme_and_loopback_rules_in_force(self) -> None:
+        # The new refusals are added to the existing ones, never instead of
+        # them: an approved-looking host that is not loopback, and a scheme
+        # that is not http, are still refused for the same reason as before.
+        with self.assertRaisesRegex(capture_live.CaptureError, "loopback"):
+            capture_live.resolve_endpoint(None, "http://example.com")
+        with self.assertRaisesRegex(capture_live.CaptureError, "http://"):
+            capture_live.resolve_endpoint(None, "https://127.0.0.1:8099")
+        with self.assertRaisesRegex(capture_live.CaptureError, "not approved"):
+            capture_live.resolve_endpoint("mainnet.sorobanrpc.com", None)
+
+    def test_the_cli_reports_a_refused_local_endpoint_and_writes_nothing(self) -> None:
+        stdout = io.StringIO()
+        stderr = io.StringIO()
+        with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+            code = capture_live.main(
+                [
+                    str(PACK),
+                    "--local-endpoint",
+                    "http://user:pass@127.0.0.1:8099",
+                    "--output-dir",
+                    str(self.output),
+                ]
+            )
+        self.assertEqual(code, 1)
+        self.assertIn("credentials", stderr.getvalue())
+        self.assertIn("no record was written", stderr.getvalue())
+        self.assertFalse(self.output.exists())
+
+
+class _RecordingSocket:
+    """A socket-shaped double that records every timeout it is given."""
+
+    def __init__(self) -> None:
+        self.timeouts: list[float] = []
+
+    def settimeout(self, seconds: float) -> None:
+        self.timeouts.append(seconds)
+
+
+class _RawDouble:
+    """The ``raw`` layer of the chain, holding whatever the test gives it."""
+
+    def __init__(self, sock: object | None) -> None:
+        self._sock = sock
+
+
+class _FpDouble:
+    """The ``fp`` layer of the chain, holding whatever the test gives it."""
+
+    def __init__(self, raw: object | None) -> None:
+        self.raw = raw
+
+
+_UNSET = object()
+
+
+class _ResponseDouble:
+    """An ``urlopen`` answer: a JSON-RPC body and an optional ``fp`` chain.
+
+    Without *fp* the response has no ``fp`` attribute at all, which is one
+    of the shapes the guard has to survive (#814).
+    """
+
+    def __init__(self, body: bytes, fp: object = _UNSET) -> None:
+        self._body = body
+        self._offset = 0
+        if fp is not _UNSET:
+            self.fp = fp
+
+    def read(self, size: int) -> bytes:
+        chunk = self._body[self._offset : self._offset + size]
+        self._offset += len(chunk)
+        return chunk
+
+    def __enter__(self) -> _ResponseDouble:
+        return self
+
+    def __exit__(self, *_exc: object) -> bool:
+        return False
+
+
+class ReadTimeoutGuardTests(unittest.TestCase):
+    """The private socket chain behind a read is guarded, never assumed (#814).
+
+    ``capture_method`` reaches the socket of an answer through
+    ``response.fp.raw._sock`` to bound each blocking read. Every layer of
+    that chain is private and optional, so a response that carries less than
+    the full chain must still be answered -- and a response that carries it
+    must still have its reads bounded.
+    """
+
+    ANSWER = json.dumps({"jsonrpc": "2.0", "id": 1, "result": {"protocolVersion": 28}}).encode(
+        "utf-8"
+    )
+
+    @staticmethod
+    def chain(sock: object) -> _ResponseDouble:
+        """A response whose chain ends in *sock*."""
+        return _ResponseDouble(ReadTimeoutGuardTests.ANSWER, _FpDouble(_RawDouble(sock)))
+
+    def test_a_response_without_a_usable_socket_still_answers(self) -> None:
+        variants = {
+            "no fp attribute": _ResponseDouble(self.ANSWER),
+            "fp is None": _ResponseDouble(self.ANSWER, None),
+            "raw is None": _ResponseDouble(self.ANSWER, _FpDouble(None)),
+            "_sock is None": self.chain(None),
+            "no settimeout": self.chain(SimpleNamespace()),
+            "settimeout is None": self.chain(SimpleNamespace(settimeout=None)),
+            "settimeout is a string": self.chain(SimpleNamespace(settimeout="settimeout")),
+        }
+        for name, response in variants.items():
+            with (
+                self.subTest(case=name),
+                mock.patch.object(capture_live.urllib.request, "urlopen", return_value=response),
+            ):
+                result = capture_live.capture_method("http://127.0.0.1:8099", "getNetwork", 1, 5.0)
+            self.assertEqual(result, {"protocolVersion": 28})
+
+    def test_a_response_with_a_socket_has_its_reads_bounded(self) -> None:
+        sock = _RecordingSocket()
+        with mock.patch.object(
+            capture_live.urllib.request, "urlopen", return_value=self.chain(sock)
+        ):
+            result = capture_live.capture_method("http://127.0.0.1:8099", "getNetwork", 1, 5.0)
+        self.assertEqual(result, {"protocolVersion": 28})
+        # One bound per read, every bound inside the call's own timeout.
+        self.assertTrue(sock.timeouts)
+        for seconds in sock.timeouts:
+            self.assertGreater(seconds, 0)
+            self.assertLessEqual(seconds, 5.0)
+
+    def test_bound_read_timeout_passes_the_remaining_time_on(self) -> None:
+        sock = _RecordingSocket()
+        capture_live.bound_read_timeout(self.chain(sock), 1.5)
+        self.assertEqual(sock.timeouts, [1.5])
+
+    def test_bound_read_timeout_is_silent_for_every_shape_of_response(self) -> None:
+        for response in (
+            object(),
+            _ResponseDouble(self.ANSWER),
+            _ResponseDouble(self.ANSWER, None),
+            _ResponseDouble(self.ANSWER, _FpDouble(None)),
+            self.chain(None),
+            self.chain(SimpleNamespace()),
+            self.chain(SimpleNamespace(settimeout=None)),
+            self.chain(SimpleNamespace(settimeout=12)),
+        ):
+            with self.subTest(response=type(response).__name__):
+                capture_live.bound_read_timeout(response, 1.0)  # never raises
 
 
 def page_cursor(capture: dict) -> str:

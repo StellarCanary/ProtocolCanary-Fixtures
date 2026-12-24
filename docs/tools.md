@@ -436,7 +436,7 @@ python3 tools/evidence/capture_live.py PACK [--output-dir DIR] [--endpoint HOST]
 - `PACK`: the pack directory whose RPC fixtures are verified live
 - `--output-dir DIR`: where to write the captures and the records (default: `PACK/evidence/live`)
 - `--endpoint HOST`: the approved endpoint to call (default: `soroban-testnet.stellar.org`)
-- `--local-endpoint URL`: a loopback mock endpoint to call instead of an approved one, for the tests and for a dry run on a fork
+- `--local-endpoint URL`: a loopback mock endpoint to call instead of an approved one, for the tests and for a dry run on a fork; must be one plain `http://` loopback URL — credentials (`user:pass@`), a query string and a fragment are refused
 - `--capture-method METHOD`: an extra parameterless read-only method to capture, on top of the ones the pack's fixtures need (repeatable)
 - `--timeout SECONDS`: how long one call may take before it is a failure (default: 30)
 - `--verifier-version VERSION`: the version to record for the verifier (default: the commit the script was read from)

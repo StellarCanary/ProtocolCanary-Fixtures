@@ -1,0 +1,1 @@
+- `tools/evidence/capture_live.py` reads the socket behind an answer through a guarded `getattr` chain (`bound_read_timeout`), so a response without `fp`, `raw`, `_sock` or a callable `settimeout` no longer raises `AttributeError` out of a capture, and `--local-endpoint` now refuses URLs carrying credentials (`user:pass@`), a query string or a fragment (#814).
