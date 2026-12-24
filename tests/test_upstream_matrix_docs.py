@@ -146,10 +146,12 @@ class UpstreamMatrixDocsTests(unittest.TestCase):
         cls.sections = parse_sections(cls.text)
         cls.matrix = json.loads(MATRIX_PATH.read_text(encoding="utf-8"))
 
-    def test_the_page_documents_protocols_28_29_and_30(self) -> None:
+    def test_the_page_documents_protocols_27_28_29_and_30(self) -> None:
         self.assertEqual(
             set(self.sections),
             {
+                ("27", "Testnet"),
+                ("27", "Mainnet"),
                 ("28", "Testnet"),
                 ("28", "Mainnet"),
                 ("29", "Testnet"),
@@ -200,7 +202,7 @@ class UpstreamMatrixDocsTests(unittest.TestCase):
         def parse(version: str) -> tuple[int, ...]:
             return tuple(int(p) for p in version.split("."))
 
-        for protocol in ("28", "29"):
+        for protocol in ("27", "28", "29"):
             testnet = {r["component"]: r["version"] for r in self.sections[(protocol, "Testnet")]}
             mainnet = {r["component"]: r["version"] for r in self.sections[(protocol, "Mainnet")]}
             for component, version in testnet.items():
@@ -254,7 +256,7 @@ class CatalogueSynchronizationTests(unittest.TestCase):
         }
         self.assertEqual(
             statuses,
-            {"28": "Active", "29": "Active", "30": "Candidate"},
+            {"27": "Active", "28": "Active", "29": "Active", "30": "Candidate"},
         )
         self.assertEqual(set(statuses.values()), {"Active", "Candidate"})
         self.assertEqual(set(STATUS_RULES) - set(statuses.values()), {"Deprecated"})
@@ -272,7 +274,7 @@ class CatalogueSynchronizationTests(unittest.TestCase):
             match for line in self.text.split("\n") if (match := ROW.match(line)) is not None
         ]
         self.assertEqual(len(parsed), sum(len(rows) for rows in self.sections.values()))
-        self.assertEqual(len(parsed), 20)
+        self.assertEqual(len(parsed), 28)
 
     def test_every_markdown_table_has_a_header_separator_and_fixed_columns(self) -> None:
         blocks = markdown_table_blocks(self.text)
@@ -295,7 +297,7 @@ class CatalogueSynchronizationTests(unittest.TestCase):
             for block in markdown_table_blocks(self.text)
             if block[0] == "| Component | Release | Commit |"
         ]
-        self.assertEqual(len(release_tables), 5)
+        self.assertEqual(len(release_tables), 7)
         for block in release_tables:
             self.assertEqual(block[1], "|---|---|---|")
             self.assertTrue(all(ROW.match(line) for line in block[2:]), block)
