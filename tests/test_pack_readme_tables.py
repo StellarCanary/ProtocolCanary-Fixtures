@@ -765,13 +765,12 @@ class RepositoryPackReadmeTests(unittest.TestCase):
             ["4 xdr", "1 rpc", "1 soroban", "6 total", "93 fixtures", "1 fixture"],
         )
 
-    def test_packs_without_a_fixture_table_are_skipped_with_a_reason(self) -> None:
-        # protocol-27's README exists but has no fixture table. It must be
-        # skipped, never failed.
-        report27 = self.report_named("protocol-27")
-        self.assertEqual(report27.status, "skipped")
-        self.assertIn("no fixture table", report27.reason)
-        self.assertEqual(report27.errors, [])
+    def test_protocol_27_table_is_checked(self) -> None:
+        report = self.report_named("protocol-27")
+        self.assertEqual(report.status, "checked", report.reason)
+        self.assertEqual(report.errors, [])
+        self.assertEqual(report.row_count, 5)
+        self.assertEqual(report.fixture_count, 5)
 
     def test_protocol_29_table_is_checked(self) -> None:
         report = self.report_named("protocol-29")

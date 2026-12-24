@@ -3,7 +3,7 @@
   "$id": "https://raw.githubusercontent.com/StellarCanary/ProtocolCanary-Fixtures/main/schemas/upstream-matrix.json",
   "title": "Protocol Canary upstream version matrix (matrixVersion 1)",
   "description": "Which upstream component releases belong to each Stellar protocol version. A component's `range` is a set of space-separated semver comparators that a release must satisfy to be the software for that protocol; the major version of every upstream component tracks the protocol version.",
-  "$comment": "Validated with tools/validate/jsonschema_lite.py, which implements only the keywords used here. `protocols` requires the sections for the protocols this repository documents (28, 29 and 30); adding a protocol means adding its section to upstream-matrix.json and to `required` below in the same change. The protocol keys are strings because JSON object keys are.",
+  "$comment": "Validated with tools/validate/jsonschema_lite.py, which implements only the keywords used here. `protocols` requires the sections for the protocols this repository documents (27, 28, 29 and 30); adding a protocol means adding its section to upstream-matrix.json and to `required` below in the same change. The protocol keys are strings because JSON object keys are.",
   "type": "object",
   "required": [
     "matrixVersion",
@@ -32,6 +32,7 @@
     "protocols": {
       "type": "object",
       "required": [
+        "27",
         "28",
         "29",
         "30"

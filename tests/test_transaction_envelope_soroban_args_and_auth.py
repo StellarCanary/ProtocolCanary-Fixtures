@@ -135,17 +135,24 @@ class AuthorizationTests(unittest.TestCase):
             xdr_codec.decode_xdr("TransactionEnvelope", raw)
         self.assertIn("unknown SorobanCredentialsType discriminant: 4", str(caught.exception))
 
-    def test_v2_and_delegate_credentials_are_reported_as_unsupported(self) -> None:
-        # The V2 arm has the same payload as the address arm, so changing only the
-        # discriminant gives a value the official crate accepts; this codec does not
-        # implement it yet and says so instead of misreading it.
+    def test_v2_arm_is_the_address_payload_under_a_new_discriminant(self) -> None:
+        # Changing only the discriminant of the address-credential fixture gives the
+        # V2 arm, which has the same payload (CAP-0071-02).
         _, raw = load("auth-address-nested")
         offset = raw.index((2).to_bytes(4, "big") + (1).to_bytes(4, "big") + bytes(8)) + 4
-        for arm in (2, 3):
-            with self.subTest(arm):
-                with self.assertRaises(xdr_codec.XdrCodecError) as caught:
-                    xdr_codec.decode_xdr("TransactionEnvelope", patched(raw, offset, 1, arm))
-                self.assertIn("unsupported SorobanCredentialsType arm", str(caught.exception))
+        patched_raw = patched(raw, offset, 1, 2)
+        envelope = xdr_codec.decode_xdr("TransactionEnvelope", patched_raw)
+        credentials = envelope.v1.tx.operations[0].body.invoke_host_function.auth[0].credentials
+        self.assertEqual(credentials.credentials_type, xdr_codec.SOROBAN_CREDENTIALS_ADDRESS_V2)
+        self.assertEqual(xdr_codec.encode_xdr("TransactionEnvelope", envelope), patched_raw)
+
+    def test_delegates_arm_needs_its_delegate_vector(self) -> None:
+        # The with-delegates arm has a delegate vector after the address credentials; the
+        # address-credential fixture has none, so the discriminant alone is not enough.
+        _, raw = load("auth-address-nested")
+        offset = raw.index((2).to_bytes(4, "big") + (1).to_bytes(4, "big") + bytes(8)) + 4
+        with self.assertRaises(xdr_codec.XdrCodecError):
+            xdr_codec.decode_xdr("TransactionEnvelope", patched(raw, offset, 1, 3))
 
     def test_create_contract_function_arms_are_reported_as_unsupported(self) -> None:
         _, raw = load("auth-source-account")

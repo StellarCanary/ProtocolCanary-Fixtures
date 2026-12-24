@@ -1,0 +1,1 @@
+- Add Protocol 27 transaction-envelope fixtures for the CAP-0071-01 and CAP-0071-02 Soroban authorization credentials (`SOROBAN_CREDENTIALS_ADDRESS_V2` and `SOROBAN_CREDENTIALS_ADDRESS_WITH_DELEGATES`): three round-trips and two decode-failures, with CF-04 structural records, and extend the independent XDR codec to read and write both arms (#719).

@@ -1,0 +1,13 @@
+{
+  "verificationVersion": 1,
+  "fixtureId": "p27-xdr-transaction-envelope-soroban-auth-with-delegates-count-exceeds-input",
+  "fixtureSha256": "05af657add21acd0c11a33020529749f0d245c2e44ce9dc6a59ee093d97e7ca5",
+  "method": "structural",
+  "checkedAt": "2026-12-23T11:54:08Z",
+  "verifier": {
+    "name": "protocolcanary-fixtures-validate",
+    "version": "unknown"
+  },
+  "outcome": "matched",
+  "evidenceRef": null
+}

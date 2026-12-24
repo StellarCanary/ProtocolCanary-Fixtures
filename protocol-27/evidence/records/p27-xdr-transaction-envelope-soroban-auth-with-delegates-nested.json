@@ -1,0 +1,13 @@
+{
+  "verificationVersion": 1,
+  "fixtureId": "p27-xdr-transaction-envelope-soroban-auth-with-delegates-nested",
+  "fixtureSha256": "a942ee5571b5079cb4a997d290275ce9c63127ca81ccb15514373d8483f348eb",
+  "method": "structural",
+  "checkedAt": "2026-12-23T11:54:08Z",
+  "verifier": {
+    "name": "protocolcanary-fixtures-validate",
+    "version": "unknown"
+  },
+  "outcome": "matched",
+  "evidenceRef": null
+}

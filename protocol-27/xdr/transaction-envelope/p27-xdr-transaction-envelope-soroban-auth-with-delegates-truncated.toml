@@ -1,0 +1,69 @@
+# Protocol 27 / TransactionEnvelope: A Soroban `TransactionEnvelope` that ends inside a delegate signature is correctly rejected
+#
+# What this tests:
+# the crate-produced `with-delegates-nested` envelope cut off after the
+# first 20 bytes of its first delegate (400 of 824 bytes).
+#
+# Why it matters:
+# A delegate list that ends inside a delegate has to be rejected as
+# truncated. A decoder that returns the delegates read so far, or pads the
+# missing bytes, accepts a value the network refuses.
+#
+# Definitions (stellar/stellar-xdr at tag v27.0, commit 68fa1ac55692f68ad2a2ca549d0a283273554439):
+#
+#   * `union TransactionEnvelope` — Stellar-transaction.x lines 1002-1011;
+#   * `struct InvokeHostFunctionOp` — lines 623-634 (`auth` is `SorobanAuthorizationEntry auth<>`);
+#   * `struct SorobanAuthorizationEntry` — lines 610-614; `union SorobanCredentials` — lines 593-604;
+#     `enum SorobanCredentialsType` — lines 585-591; `struct SorobanAddressCredentials` — lines 564-570;
+#   * `struct SorobanDelegateSignature` — lines 572-577; `struct SorobanAddressCredentialsWithDelegates` — lines 579-583;
+#   * `struct SorobanAuthorizedInvocation` — lines 558-562;
+#   * `union SCVal` — Stellar-contract.x line 229; `union SCAddress` — Stellar-contract.x line 194.
+#
+# Expected result: kind = "decode-failure" means a decoder must reject this
+# value; `stellar xdr decode --type TransactionEnvelope` does.
+#
+# Generated and checked on 2026-12-23 (UTC) with the official Stellar CLI
+# (`stellar 30.0.1`, which embeds `stellar-xdr 30.0.0`). The `stellar xdr`
+# subcommands decode and encode `TransactionEnvelope` and know both new
+# credential arms, so no byte here was assembled by hand. The starting point
+# is the crate-produced envelope in
+# p28-xdr-transaction-envelope-soroban-auth-address-nested.toml, decoded to
+# JSON with `stellar xdr decode`; this value is the one produced for `with-delegates-nested` with one edit; the result was
+# serialised with `stellar xdr encode --output single-base64`.
+# The Protocol 27 definitions (tag v27.0, commit above) were read and declare
+# the same three structures as the version the CLI embeds, so the layout used
+# is the one Protocol 27 defines. The check that the CLI itself accepts the
+# encoding and re-encodes it identically was run on this exact value.
+#
+# Malformation rule (documented, deterministic): this value_base64 is the
+# encoding in p27-xdr-transaction-envelope-soroban-auth-with-delegates-nested.toml
+# (824 bytes) cut after byte 400, 20 bytes into the first delegate.
+#
+# `stellar xdr decode --type TransactionEnvelope` returned an error for this
+# input and success for the full encoding it was derived from.
+#
+# Is it deterministic: yes. Nothing here uses randomness, a clock or a network.
+#
+# Every payload byte is a synthetic structural value, not a capture of a real
+# network object: the addresses are the fixed placeholder accounts and
+# contracts of the fixture this derives from, the signature bytes are
+# repeated 0xab, 0xcd, 0x66 and 0x99 filler, and the numbers are fixed
+# placeholders. No secret key is used or represented anywhere. The
+# signatures do not sign anything.
+#
+# This is a structural fixture. It says the bytes are well formed under the
+# Protocol 27 definitions. It does not say a Protocol 27 network accepts the
+# authorization, and nothing here was submitted to or observed on any network.
+#
+# Definition: https://github.com/stellar/stellar-xdr/blob/68fa1ac55692f68ad2a2ca549d0a283273554439/Stellar-transaction.x
+
+id = "p27-xdr-transaction-envelope-soroban-auth-with-delegates-truncated"
+protocol = 27
+surface = "xdr"
+category = "transaction-envelope"
+description = "A Soroban `TransactionEnvelope` that ends inside a delegate signature is correctly rejected"
+source_reference = "https://github.com/stellar/stellar-xdr/blob/68fa1ac55692f68ad2a2ca549d0a283273554439/Stellar-transaction.x"
+
+type = "TransactionEnvelope"
+kind = "decode-failure"
+value_base64 = "AAAAAgAAAAB3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3dwADDUAAAAAAADS/FQAAAAAAAAAAAAAAAQAAAAAAAAAYAAAAAAAAAAGrq6urq6urq6urq6urq6urq6urq6urq6urq6urq6urqwAAAAVoZWxsbwAAAAAAAAEAAAAPAAAAAWEAAAAAAAACAAAAAwAAAAAAAAAAEREREREREREREREREREREREREREREREREREREREREREAAAAAAAAQkgAS1ocAAAAQAAAAAQAAAAEAAAARAAAAAQAAAAIAAAAPAAAACnB1YmxpY19rZXkAAAAAAA0AAAAgZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmYAAAAPAAAACXNpZ25hdHVyZQAAAAAAAA0AAABAmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmQAAAAEAAAABq6urq6urq6urq6urq6urqw=="

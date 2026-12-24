@@ -58,6 +58,9 @@ definitions in ``stellar/stellar-xdr`` at tag ``v28.0`` (commit
     (lines 540-556)
   - ``struct SorobanAuthorizedInvocation`` (lines 558-562)
   - ``struct SorobanAddressCredentials`` (lines 564-570)
+  - ``struct SorobanDelegateSignature`` (lines 572-577) and
+    ``struct SorobanAddressCredentialsWithDelegates`` (lines 579-583), read at the
+    ``stellar-xdr`` ``v27.0`` tag (commit 68fa1ac55692f68ad2a2ca549d0a283273554439)
   - ``enum SorobanCredentialsType`` (lines 585-591)
   - ``union SorobanCredentials switch (SorobanCredentialsType type)``
     (lines 593-603)
@@ -116,10 +119,11 @@ instead of being silently accepted:
 - ``SCVal`` vectors (contract call arguments): any ``ScVal`` the
   ``tests/scval_xdr.py`` codec implements.
 - ``SorobanAuthorizationEntry`` vectors: ``SOROBAN_CREDENTIALS_SOURCE_ACCOUNT``
-  and ``SOROBAN_CREDENTIALS_ADDRESS`` credentials, with a
+  ``SOROBAN_CREDENTIALS_ADDRESS``, ``SOROBAN_CREDENTIALS_ADDRESS_V2`` and
+  ``SOROBAN_CREDENTIALS_ADDRESS_WITH_DELEGATES`` credentials (with its recursive
+  ``SorobanDelegateSignature`` vector), with a
   ``SOROBAN_AUTHORIZED_FUNCTION_TYPE_CONTRACT_FN`` root and sub-invocations;
-  the V2 and with-delegates credential arms and the two create-contract
-  function arms are rejected as unsupported.
+  the two create-contract function arms are rejected as unsupported.
 - ``LedgerKey`` footprint vectors: every ``LedgerKey`` arm (``ACCOUNT``, ``TRUSTLINE``, ``OFFER``,
   ``DATA``, ``CLAIMABLE_BALANCE``, ``LIQUIDITY_POOL``, ``CONTRACT_DATA``, ``CONTRACT_CODE``,
   ``CONFIG_SETTING`` and ``TTL``), non-empty.
@@ -676,6 +680,10 @@ SOROBAN_AUTHORIZED_FUNCTION_TYPE_CREATE_CONTRACT_V2_HOST_FN = 2
 # bound with an XdrCodecError instead of letting Python raise RecursionError.
 MAX_AUTH_INVOCATION_DEPTH = 100
 
+# ``SorobanDelegateSignature`` nests through ``nestedDelegates<>`` with no
+# depth limit in the XDR definition either; the codec bounds it the same way.
+MAX_DELEGATE_DEPTH = 100
+
 
 @dataclass(frozen=True)
 class SorobanAddressCredentials:
@@ -686,9 +694,20 @@ class SorobanAddressCredentials:
 
 
 @dataclass(frozen=True)
+class SorobanDelegateSignature:
+    address: SCAddress
+    signature: tuple  # SCVal as a tests/scval_xdr.py (kind, payload) tuple
+    nested_delegates: list  # SorobanDelegateSignature vector
+
+
+@dataclass(frozen=True)
 class SorobanCredentials:
-    credentials_type: int  # SorobanCredentialsType; 0 and 1 only
-    address: SorobanAddressCredentials | None = None  # for SOROBAN_CREDENTIALS_ADDRESS
+    credentials_type: int  # SorobanCredentialsType; 0 to 3
+    # For ADDRESS, ADDRESS_V2 and ADDRESS_WITH_DELEGATES (where it is the
+    # ``addressCredentials`` member of SorobanAddressCredentialsWithDelegates).
+    address: SorobanAddressCredentials | None = None
+    # Only for ADDRESS_WITH_DELEGATES: the ``delegates`` vector.
+    delegates: list | None = None
 
 
 @dataclass(frozen=True)
@@ -1526,65 +1545,106 @@ def _encode_authorized_invocation(
         _encode_authorized_invocation(writer, sub, depth + 1)
 
 
+def _decode_address_credentials(reader: XdrReader) -> SorobanAddressCredentials:
+    address = _decode_sc_address(reader)
+    nonce = reader.read_int64()
+    expiration = reader.read_uint32()
+    try:
+        signature, reader.pos = scval_xdr.decode_prefix(reader.data, reader.pos)
+    except scval_xdr.XdrDecodeError as exc:
+        raise XdrCodecError(f"invalid SCVal in credentials signature: {exc}") from None
+    return SorobanAddressCredentials(
+        address=address,
+        nonce=nonce,
+        signature_expiration_ledger=expiration,
+        signature=signature,
+    )
+
+
+def _encode_address_credentials(writer: XdrWriter, credentials: SorobanAddressCredentials) -> None:
+    _encode_sc_address(writer, credentials.address)
+    writer.write_int64(credentials.nonce)
+    writer.write_uint32(credentials.signature_expiration_ledger)
+    try:
+        writer.write_raw(scval_xdr.encode(credentials.signature))
+    except scval_xdr.XdrEncodeError as exc:
+        raise XdrCodecError(f"invalid SCVal in credentials signature: {exc}") from None
+
+
+def _decode_delegate_signature(reader: XdrReader, depth: int = 0) -> SorobanDelegateSignature:
+    if depth >= MAX_DELEGATE_DEPTH:
+        raise XdrCodecError(
+            f"SorobanDelegateSignature nesting exceeds this codec's limit of {MAX_DELEGATE_DEPTH}"
+        )
+    address = _decode_sc_address(reader)
+    try:
+        signature, reader.pos = scval_xdr.decode_prefix(reader.data, reader.pos)
+    except scval_xdr.XdrDecodeError as exc:
+        raise XdrCodecError(f"invalid SCVal in delegate signature: {exc}") from None
+    nested = _decode_delegate_vector(reader, depth + 1)
+    return SorobanDelegateSignature(address=address, signature=signature, nested_delegates=nested)
+
+
+def _decode_delegate_vector(reader: XdrReader, depth: int = 0) -> list:
+    count = reader.read_uint32()
+    return [_decode_delegate_signature(reader, depth) for _ in range(count)]
+
+
+def _encode_delegate_vector(writer: XdrWriter, delegates: list, depth: int = 0) -> None:
+    writer.write_uint32(len(delegates))
+    for delegate in delegates:
+        if depth >= MAX_DELEGATE_DEPTH:
+            raise XdrCodecError(
+                f"SorobanDelegateSignature nesting exceeds this codec's limit of "
+                f"{MAX_DELEGATE_DEPTH}"
+            )
+        _encode_sc_address(writer, delegate.address)
+        try:
+            writer.write_raw(scval_xdr.encode(delegate.signature))
+        except scval_xdr.XdrEncodeError as exc:
+            raise XdrCodecError(f"invalid SCVal in delegate signature: {exc}") from None
+        _encode_delegate_vector(writer, delegate.nested_delegates, depth + 1)
+
+
 def _decode_soroban_credentials(reader: XdrReader) -> SorobanCredentials:
     credentials_type = reader.read_int32()
     if credentials_type == SOROBAN_CREDENTIALS_SOURCE_ACCOUNT:
         return SorobanCredentials(credentials_type=credentials_type)
-    if credentials_type == SOROBAN_CREDENTIALS_ADDRESS:
-        address = _decode_sc_address(reader)
-        nonce = reader.read_int64()
-        expiration = reader.read_uint32()
-        try:
-            signature, reader.pos = scval_xdr.decode_prefix(reader.data, reader.pos)
-        except scval_xdr.XdrDecodeError as exc:
-            raise XdrCodecError(f"invalid SCVal in credentials signature: {exc}") from None
+    if credentials_type in (SOROBAN_CREDENTIALS_ADDRESS, SOROBAN_CREDENTIALS_ADDRESS_V2):
+        return SorobanCredentials(
+            credentials_type=credentials_type, address=_decode_address_credentials(reader)
+        )
+    if credentials_type == SOROBAN_CREDENTIALS_ADDRESS_WITH_DELEGATES:
+        address = _decode_address_credentials(reader)
         return SorobanCredentials(
             credentials_type=credentials_type,
-            address=SorobanAddressCredentials(
-                address=address,
-                nonce=nonce,
-                signature_expiration_ledger=expiration,
-                signature=signature,
-            ),
-        )
-    if credentials_type in (
-        SOROBAN_CREDENTIALS_ADDRESS_V2,
-        SOROBAN_CREDENTIALS_ADDRESS_WITH_DELEGATES,
-    ):
-        raise XdrCodecError(
-            f"unsupported SorobanCredentialsType arm: {credentials_type} is not "
-            "implemented by the independent codec"
+            address=address,
+            delegates=_decode_delegate_vector(reader),
         )
     raise XdrCodecError(f"unknown SorobanCredentialsType discriminant: {credentials_type}")
 
 
 def _encode_soroban_credentials(writer: XdrWriter, credentials: SorobanCredentials) -> None:
-    writer.write_int32(credentials.credentials_type)
-    if credentials.credentials_type == SOROBAN_CREDENTIALS_SOURCE_ACCOUNT:
-        return
-    if credentials.credentials_type == SOROBAN_CREDENTIALS_ADDRESS:
-        address = credentials.address
-        if address is None:
-            raise XdrCodecError("address required for SOROBAN_CREDENTIALS_ADDRESS")
-        _encode_sc_address(writer, address.address)
-        writer.write_int64(address.nonce)
-        writer.write_uint32(address.signature_expiration_ledger)
-        try:
-            writer.write_raw(scval_xdr.encode(address.signature))
-        except scval_xdr.XdrEncodeError as exc:
-            raise XdrCodecError(f"invalid SCVal in credentials signature: {exc}") from None
-        return
-    if credentials.credentials_type in (
+    kind = credentials.credentials_type
+    if kind not in (
+        SOROBAN_CREDENTIALS_SOURCE_ACCOUNT,
+        SOROBAN_CREDENTIALS_ADDRESS,
         SOROBAN_CREDENTIALS_ADDRESS_V2,
         SOROBAN_CREDENTIALS_ADDRESS_WITH_DELEGATES,
     ):
-        raise XdrCodecError(
-            f"unsupported SorobanCredentialsType arm: {credentials.credentials_type} is not "
-            "implemented by the independent codec"
-        )
-    raise XdrCodecError(
-        f"unknown SorobanCredentialsType discriminant: {credentials.credentials_type}"
-    )
+        raise XdrCodecError(f"unknown SorobanCredentialsType discriminant: {kind}")
+    writer.write_int32(kind)
+    if kind == SOROBAN_CREDENTIALS_SOURCE_ACCOUNT:
+        return
+    if credentials.address is None:
+        raise XdrCodecError(f"address required for SorobanCredentialsType {kind}")
+    _encode_address_credentials(writer, credentials.address)
+    if kind == SOROBAN_CREDENTIALS_ADDRESS_WITH_DELEGATES:
+        if credentials.delegates is None:
+            raise XdrCodecError(
+                "delegates required for SOROBAN_CREDENTIALS_ADDRESS_WITH_DELEGATES"
+            )
+        _encode_delegate_vector(writer, credentials.delegates)
 
 
 def _decode_authorization_entries(reader: XdrReader) -> list:

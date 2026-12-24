@@ -1,7 +1,7 @@
 # Upstream version matrix
 
-Upstream release versions and pinned tags for Protocol 28, Protocol 29,
-and the first Protocol 30 Testnet identity fixture, including Stellar Core,
+Upstream release versions and pinned tags for Protocol 27, Protocol 28,
+Protocol 29, and the first Protocol 30 Testnet identity fixture, including Stellar Core,
 Stellar RPC, Stellar Horizon and the Soroban host environment. A public
 release tag alone does not establish a live network protocol version.
 
@@ -18,7 +18,8 @@ falls inside the range that file records.
   page, read on 2026-10-15 for the Protocol 28/29 baselines. Protocol 30
   release versions were checked on 2026-11-04 against the
   [Bell Upgrade Guide](https://stellar.org/blog/developers/bell-protocol-30-upgrade-guide)
-  and the upstream GitHub release tags.
+  and the upstream GitHub release tags. Protocol 27
+  releases were read from the Software versions page on 2026-12-24.
 - **Commits:** upstream release tags were resolved using `git ls-remote`
   and GitHub's Git API. Lightweight tags point directly to commits, while
   annotated tags must be peeled to their commit objects. Stellar RPC's
@@ -42,6 +43,35 @@ here for Protocol N is `N.x`.
 The passphrase is part of what a transaction signature covers, so a transaction
 built for one network is not valid on another. Mainnet is listed for
 completeness; the fixtures in this repository are checked against Testnet.
+
+## Protocol 27
+
+The Zipper protocol upgrade includes CAP-0071; XDR definitions are `v27.0`.
+Releases are as listed by the Software versions page, read on 2026-12-24.
+The pack in [`protocol-27/`](../protocol-27/) covers XDR credential structures
+only and makes no live-network claim.
+
+### Testnet
+
+Released to Testnet on 2026-06-18.
+
+| Component | Release | Commit |
+|---|---|---|
+| Stellar Core | `v27.0.0` | [`7696c069`](https://github.com/stellar/stellar-core/commit/7696c069d720fb450caeae940769b0a78a157363) |
+| Stellar RPC (`soroban-rpc`) | `v27.0.0` | [`1d4c6b9e`](https://github.com/stellar/stellar-rpc/commit/1d4c6b9e6552921bd87df92f2824c1a2841d40be) |
+| Stellar Horizon | `v27.0.0` | [`338710d6`](https://github.com/stellar/stellar-horizon/commit/338710d61f7057cd160ca26c0112cef32db9fdcd) |
+| Soroban host environment (`rs-soroban-env`) | `v27.0.0` | [`b03d2563`](https://github.com/stellar/rs-soroban-env/commit/b03d2563f3a08d51095a19bdbb6d90364b8ce04a) |
+
+### Mainnet
+
+Released to Mainnet on 2026-07-08.
+
+| Component | Release | Commit |
+|---|---|---|
+| Stellar Core | `v27.1.0` | [`3589a696`](https://github.com/stellar/stellar-core/commit/3589a696b0d4ef5a2cf2124e349c671d71886d9c) |
+| Stellar RPC (`soroban-rpc`) | `v27.1.1` | [`7e712815`](https://github.com/stellar/stellar-rpc/commit/7e712815319140618b9be8cf0846701a6f9a2cbe) |
+| Stellar Horizon | `v27.0.1` | [`9e268e1d`](https://github.com/stellar/stellar-horizon/commit/9e268e1de0bb002b51d303791a760a9e4bbb23ed) |
+| Soroban host environment (`rs-soroban-env`) | `v27.0.1` | [`58e274d6`](https://github.com/stellar/rs-soroban-env/commit/58e274d6c7669e9c4c52fca4d26d8420d534088b) |
 
 ## Protocol 28
 
