@@ -1987,6 +1987,7 @@ field = "events"
         "bytes-base64": 'kind = "bytes"\nvalue = "3q2+7w=="',
         "address-account": 'kind = "address"\nvalue = "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF"',
         "address-contract": 'kind = "address"\nvalue = "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC"',
+        "address-muxed-contract": 'kind = "address"\nvalue = "WCKM73DAMJOVLYLMZPXYFBHVAGM2BS5RSCAXBEI4XSV6IM7YU4PIOAICAMCAKBQHBATWC"',
         "vec": 'kind = "vec"\nvalue = [{ kind = "u32", value = 1 }]',
         "map": 'kind = "map"\nvalue = [{ key = { kind = "symbol", value = "k" }, '
         'value = { kind = "u32", value = 1 } }]',
@@ -2054,7 +2055,7 @@ field = "events"
         ),
         "address malformed": (
             'kind = "address"\nvalue = "not-an-address"',
-            "56-character G...",
+            "address strkey",
         ),
         "vec given a string": ('kind = "vec"\nvalue = "nope"', "must be an array"),
         "map given a string": ('kind = "map"\nvalue = "nope"', "must be an array"),

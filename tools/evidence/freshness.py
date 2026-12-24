@@ -11,6 +11,19 @@ Classifies records as:
 A checkedAt may be ahead of the current instant by at most the fixture
 validator's CLOCK_SKEW_TOLERANCE; anything later is a format error.
 
+Record files are decoded with ``tools.common.json_strict.load_json``: a file
+that is not valid JSON, that repeats an object key, or that trips a parser
+limit is reported as an error for that file only and never aborts the scan of
+the remaining records.
+
+Output formats (issue #816):
+  - ``--format text`` (default) prints the human-readable table.
+  - ``--format json`` prints one deterministic JSON document on stdout and
+    nothing on stderr: keys sorted, every list in a stable order, and no run
+    timestamp or other non-deterministic field, so two runs over the same
+    tree are byte-identical. The document reports only what the scan
+    observed; it makes no claim about live networks or protocol coverage.
+
 Fails with exit code 1 when a given path does not exist, when a record cannot
 be read, or when --strict is passed and stale records exist.
 """
@@ -30,6 +43,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
+from tools.common.json_strict import JSONInputError, load_json  # noqa: E402
 from tools.validate.validate import (  # noqa: E402
     CLOCK_SKEW_TOLERANCE,
     CLOCK_SKEW_TOLERANCE_MINUTES,
@@ -166,9 +180,19 @@ def scan_freshness(
 
     files = find_record_files(paths)
     for file_path in files:
+        # Only the error types this repo expects: an unreadable file, bytes
+        # that are not UTF-8, and the strict parser's JSONInputError. A
+        # malformed file is recorded as an error for that file alone, so one
+        # corrupt record never hides the others.
         try:
-            content = json.loads(file_path.read_text(encoding="utf-8"))
-        except Exception as exc:
+            text = file_path.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError) as exc:
+            errors.append((file_path, f"cannot read record: {exc}"))
+            continue
+
+        try:
+            content = load_json(text, "evidence record")
+        except JSONInputError as exc:
             errors.append((file_path, f"JSON parse error: {exc}"))
             continue
 
@@ -215,6 +239,47 @@ def format_table(results: list[RecordFreshness]) -> str:
     return "\n".join(rows)
 
 
+def render_json(results: list[RecordFreshness], errors: Sequence[tuple[Path, str]]) -> str:
+    """The ``--format json`` document: one JSON document, keys sorted.
+
+    Deterministic by construction: no run timestamp, no generated-at field,
+    no absolute path is invented (every entry carries the path exactly as it
+    was scanned), and each list has a fixed sort order, so two runs over the
+    same inputs are byte-identical. The document reports only what the scan
+    observed about the given files; it claims nothing about live networks or
+    protocol coverage.
+    """
+    records = [
+        {
+            "ageDays": record.age_days,
+            "checkedAt": record.checked_at_str,
+            "fixtureId": record.fixture_id,
+            "path": record.path.as_posix(),
+            "status": record.status,
+        }
+        for record in sorted(
+            results,
+            key=lambda r: (r.fixture_id, r.path.as_posix(), r.checked_at_str, r.age_days),
+        )
+    ]
+    error_entries = [
+        {"message": message, "path": path.as_posix()}
+        for path, message in sorted(errors, key=lambda e: (e[0].as_posix(), e[1]))
+    ]
+    document = {
+        "errors": error_entries,
+        "records": records,
+        "summary": {
+            "aging": sum(1 for r in results if r.status == "aging"),
+            "errors": len(error_entries),
+            "fresh": sum(1 for r in results if r.status == "fresh"),
+            "stale": sum(1 for r in results if r.status == "stale"),
+            "total": len(records),
+        },
+    }
+    return json.dumps(document, indent=2, sort_keys=True, ensure_ascii=False) + "\n"
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -226,6 +291,16 @@ def main(argv: list[str] | None = None) -> int:
         "--strict",
         action="store_true",
         help="Exit with code 1 if any stale (>90d) records exist",
+    )
+    parser.add_argument(
+        "--format",
+        choices=("text", "json"),
+        default="text",
+        help=(
+            "output format: 'text' (default) is the human-readable report; "
+            "'json' prints one deterministic JSON document on stdout and "
+            "nothing on stderr"
+        ),
     )
     args = parser.parse_args(argv)
 
@@ -243,28 +318,33 @@ def main(argv: list[str] | None = None) -> int:
 
     results, errors = scan_freshness(search_paths)
 
-    print(format_table(results))
-
     fresh_count = sum(1 for r in results if r.status == "fresh")
     aging_count = sum(1 for r in results if r.status == "aging")
     stale_count = sum(1 for r in results if r.status == "stale")
 
-    print(
-        f"\nSummary: Total: {len(results)} | "
-        f"Fresh: {fresh_count} | Aging: {aging_count} | Stale: {stale_count} | "
-        f"Errors: {len(errors)}"
-    )
+    if args.format == "json":
+        sys.stdout.write(render_json(results, errors))
+    else:
+        print(format_table(results))
+        print(
+            f"\nSummary: Total: {len(results)} | "
+            f"Fresh: {fresh_count} | Aging: {aging_count} | Stale: {stale_count} | "
+            f"Errors: {len(errors)}"
+        )
 
     if errors:
-        print("\nFormat / Validation Errors:")
-        for path, err in errors:
-            print(f"  {path}: {err}", file=sys.stderr)
+        if args.format == "text":
+            print("\nFormat / Validation Errors:")
+            for path, err in errors:
+                print(f"  {path}: {err}", file=sys.stderr)
         return 1
 
     if args.strict and stale_count > 0:
-        print(
-            f"\nERROR: --strict enabled and {stale_count} stale record(s) found.", file=sys.stderr
-        )
+        if args.format == "text":
+            print(
+                f"\nERROR: --strict enabled and {stale_count} stale record(s) found.",
+                file=sys.stderr,
+            )
         return 1
 
     return 0

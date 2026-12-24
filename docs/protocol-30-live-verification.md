@@ -25,6 +25,19 @@ network passphrase, and refuses mismatched results. A captured version
 number is evidence only for that endpoint and timestamp. It is not
 proof that Protocol 30's XDR and other features work.
 
+## Latest-ledger response shape
+
+`p30-rpc-get-latest-ledger` exercises the read-only `getLatestLedger` method.
+Its matched Testnet evidence asserts that the response's `protocolVersion` is
+30, `id` is a string, and `sequence` is numeric. It does not pin the ledger ID,
+sequence value, close time, or any other changing ledger data. The RPC response
+contract exposes `protocolVersion`; the fresh capture records that field as
+well. `friendbotUrl` is asserted absent because it belongs to `getNetwork`,
+not `getLatestLedger`.
+
+This proves only the selected response shape from the captured Testnet
+endpoint and time, not complete Protocol 30 compatibility or ledger semantics.
+
 ## Health and fee-stats response shapes
 
 The same run checks two response shapes:
@@ -89,15 +102,41 @@ native-asset contract returned `AAAADgAAAAZuYXRpdmUAAA==` (the `ScVal` string `n
 returned `AAAAAwAAAAc=` (`u32` 7), the values the Protocol 28 smoke fixture records.
 
 **What this is and is not.** The Protocol-Canary `stellar-canary` binary was not built on the
-authoring machine, so these fixtures have not been run through its check; and
-`tools/evidence/capture_live.py` captures RPC fixtures only, so there is no live evidence record for
-them. Their CF-04 records are structural and say only that the files pass repository validation.
+authoring machine, so these baseline fixtures have not been run through its check; and
+`tools/evidence/capture_live.py` captures RPC fixtures only. The baseline fixtures' CF-04 records
+are structural and say only that the files pass repository validation.
 The Protocol 30 release gate treats them like offline XDR vectors: a structural record is
 required and no live-evidence claim is made for them, while the RPC fixtures still need fresh live
 evidence. Each fixture is a live-network observation at one endpoint and time, not an offline vector. They
 do not verify CAP-specific host behavior, contract execution, resource estimation or any other
 network, and only the stable `Error(<type>, <code>)` form is asserted, never the diagnostic wording.
 Re-observe them with the same method when a release needs fresh evidence.
+
+### CAP-84 W-address argument observation
+
+`p30-soroban-cap84-muxed-contract-address` adds one `address` argument carrying a valid CAP-84
+`W...` StrKey to the native XLM SAC's read-only `balance()` invocation. The fixture uses a
+deterministic contract ID derived from SHA-256 of
+`protocol-canary-cap84-muxed-contract-argument` and muxed ID `0x0102030405060708`.
+
+Three unsigned `simulateTransaction` requests to `https://soroban-testnet.stellar.org` on
+2026-12-23 returned `HostError: Error(Value, UnexpectedType)`. The committed capture records the
+request, response, Testnet `getNetwork` identity and `getVersionInfo` protocol 30 observation from
+the same run. The matching `live-simulation` record in
+`protocol-30/soroban/evidence/records/` binds the capture to the fixture bytes; it is kept outside
+the release gate's required structural-record directory. The
+fixture therefore asserts the observed rejection, not a guessed successful result: the current SAC
+`balance()` implementation rejects this address variant. It does not claim that arbitrary
+contracts accept W addresses or establish complete CAP-84 host behavior.
+
+The fixture follows CAP-84 at the pinned revision in its `source_reference`; the W StrKey version
+and payload layout are pinned to `rs-stellar-strkey` commit
+[`b1c198b2fd9385bce6b496b8ae94098fc5c00216`](https://github.com/stellar/rs-stellar-strkey/commit/b1c198b2fd9385bce6b496b8ae94098fc5c00216).
+The Engine's builder support was merged in
+[Protocol-Canary PR #1032](https://github.com/StellarCanary/Protocol-Canary/pull/1032). The
+Protocol-Canary binary was not available here, so the captured unsigned envelope was assembled
+from the documented envelope shape and checked offline by the repository's XDR decoder; it was not
+run through the Engine fixture runner. Nothing was signed or submitted.
 
 ## Action weekly live workflow
 

@@ -1,0 +1,38 @@
+# Protocol 30 getLatestLedger response shape. Do not pin the ledger sequence,
+# hash, or close time: all change as the network advances. The typed RPC
+# response exposes protocolVersion, sequence and id. friendbotUrl is a
+# getNetwork-only field and is asserted absent to distinguish the responses.
+#
+# Reference: https://developers.stellar.org/docs/data/apis/rpc/api-reference/methods/getLatestLedger
+
+id = "p30-rpc-get-latest-ledger"
+protocol = 30
+surface = "rpc"
+category = "ledger"
+description = "getLatestLedger reports Protocol 30 with a ledger hash and numeric sequence"
+source_reference = "https://developers.stellar.org/docs/data/apis/rpc/api-reference/methods/getLatestLedger"
+
+method = "get-latest-ledger"
+
+[[assert]]
+kind = "field-exists"
+field = "sequence"
+
+[[assert]]
+kind = "field-type"
+field = "sequence"
+expected_type = "number"
+
+[[assert]]
+kind = "field-equals"
+field = "protocolVersion"
+value = 30
+
+[[assert]]
+kind = "field-type"
+field = "id"
+expected_type = "string"
+
+[[assert]]
+kind = "field-absent"
+field = "friendbotUrl"

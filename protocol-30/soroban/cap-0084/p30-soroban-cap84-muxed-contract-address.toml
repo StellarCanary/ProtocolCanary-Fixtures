@@ -1,0 +1,46 @@
+# Protocol 30 CAP-84: pass a W... muxed-contract StrKey through the Soroban
+# fixture's address argument path.
+#
+# The argument is a W StrKey for contract ID
+# SHA-256("protocol-canary-cap84-muxed-contract-argument") and muxed ID
+# 0x0102030405060708. CAP-84 is pinned below. The W prefix/version byte and
+# payload order (contract ID, then big-endian uint64 id) follow the
+# authoritative strkey implementation at
+# https://github.com/stellar/rs-stellar-strkey/blob/b1c198b2fd9385bce6b496b8ae94098fc5c00216/src/typ.rs
+# and
+# https://github.com/stellar/rs-stellar-strkey/blob/b1c198b2fd9385bce6b496b8ae94098fc5c00216/src/strkey.rs.
+#
+# Observation. On 2026-12-23 at 13:29:29 UTC, an unsigned InvokeHostFunction
+# envelope calling balance() on the native XLM Stellar Asset Contract with
+# this W address returned HostError: Error(Value, UnexpectedType) from
+# simulateTransaction at https://soroban-testnet.stellar.org. getNetwork and
+# getVersionInfo both reported Protocol 30 at the same endpoint. The exact
+# request and response are in the live-simulation capture referenced by the
+# matched evidence record. The same read-only simulation returned the same
+# error twice immediately beforehand.
+#
+# This records the observed response, not a guessed successful call. The SAC's
+# current balance() implementation rejects this address type. It proves only
+# that the W StrKey is accepted as an argument and reaches this particular
+# simulation path; it does not establish general CAP-84 host behavior or
+# complete Protocol 30 compatibility. Nothing was signed or submitted.
+
+id = "p30-soroban-cap84-muxed-contract-address"
+protocol = 30
+surface = "soroban"
+category = "args-encoding"
+description = "simulateTransaction receives a CAP-84 W-address argument for SAC balance() and reports the observed Error(Value, UnexpectedType)"
+source_reference = "https://github.com/stellar/stellar-protocol/blob/1ae39233055a0fb94bb737650a39ede8d77d924c/core/cap-0084.md"
+
+source_account = "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF"
+contract_id = "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC"
+function = "balance"
+sequence_number = 1
+
+[[args]]
+kind = "address"
+value = "WCKM73DAMJOVLYLMZPXYFBHVAGM2BS5RSCAXBEI4XSV6IM7YU4PIOAICAMCAKBQHBATWC"
+
+[expect]
+kind = "simulation-error"
+message_contains = "Error(Value, UnexpectedType)"

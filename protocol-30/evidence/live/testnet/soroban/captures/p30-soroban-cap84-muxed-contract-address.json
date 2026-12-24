@@ -1,0 +1,57 @@
+{
+  "capturedAt": "2026-12-23T13:29:29Z",
+  "endpointHost": "soroban-testnet.stellar.org",
+  "networkIdentity": {
+    "request": {
+      "jsonrpc": "2.0",
+      "id": 1,
+      "method": "getNetwork"
+    },
+    "response": {
+      "jsonrpc": "2.0",
+      "id": 1,
+      "result": {
+        "friendbotUrl": "https://friendbot.stellar.org/",
+        "passphrase": "Test SDF Network ; September 2015",
+        "protocolVersion": 30
+      }
+    }
+  },
+  "versionInfo": {
+    "request": {
+      "jsonrpc": "2.0",
+      "id": 1,
+      "method": "getVersionInfo"
+    },
+    "response": {
+      "jsonrpc": "2.0",
+      "id": 1,
+      "result": {
+        "version": "30.0.1-6b6ec60c8bde5a93984b6290065d3882d384b25d",
+        "commitHash": "6b6ec60c8bde5a93984b6290065d3882d384b25d",
+        "buildTimestamp": "2026-11-11T20:15:56",
+        "captiveCoreVersion": "stellar-core 30.0.0 (0e49751aa9ddf892302cca02cea7f3f5d97df9f1)",
+        "protocolVersion": 30
+      }
+    }
+  },
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "simulateTransaction",
+    "params": {
+      "transaction": "AAAAAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGQAAAAAAAAAAQAAAAAAAAAAAAAAAQAAAAAAAAAYAAAAAAAAAAHXkotywnA8z+r365/0701QSlWouXn8m0UOoshCtNHOYQAAAAdiYWxhbmNlAAAAAAEAAAASAAAABQECAwQFBgcIlM/sYGJdVeFsy++ChPUBmaDLsZCBcJEcvKvkM/inHocAAAAAAAAAAAAAAAA="
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "result": {
+      "error": "HostError: Error(Value, UnexpectedType)",
+      "events": [
+        "AAAAAAAAAAAAAAAAAAAAAgAAAAAAAAADAAAADwAAAAdmbl9jYWxsAAAAAA0AAAAg15KLcsJwPM/q9+uf9O9NUEpVqLl5/JtFDqLIQrTRzmEAAAAPAAAAB2JhbGFuY2UAAAAAEgAAAAUBAgMEBQYHCJTP7GBiXVXhbMvvgoT1AZmgy7GQgXCRHLyr5DP4px6H"
+      ],
+      "latestLedger": 6401781
+    }
+  }
+}
