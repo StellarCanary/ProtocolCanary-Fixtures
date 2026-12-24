@@ -211,10 +211,10 @@ SOROBAN_MAP_ENTRY_FIELDS = ("key", "value")
 MAX_ARG_DEPTH = 8
 # ScSymbol is limited to 32 bytes of [A-Za-z0-9_] by Stellar-contract.x.
 _SYMBOL_RE = re.compile(r"[A-Za-z0-9_]{0,32}")
-# A G... account or C... contract strkey is 56 base32 characters. Checksums
-# are deliberately not verified here: the validator has no strkey helper and
-# canary-soroban is the authority on checksum validity.
-_STRKEY_RE = re.compile(r"[GC][A-Z2-7]{55}")
+# G.../C... strkeys are 56 base32 characters; M.../W... strkeys are 69.
+# Checksums are deliberately not verified here: canary-soroban is the
+# authority on checksum validity.
+_STRKEY_RE = re.compile(r"(?:[GC][A-Z2-7]{55}|[MW][A-Z2-7]{68})")
 _HEX_RE = re.compile(r"[0-9a-fA-F]*")
 _BASE64_RE = re.compile(r"[A-Za-z0-9+/]*")
 # Set of kebab-case capability strings a fixture may list in
@@ -1855,19 +1855,22 @@ def _bytes_problem(value: str) -> str | None:
 
 
 def _address_problem(value: str) -> str | None:
-    """Shape-check a G.../C... strkey without verifying its checksum.
+    """Shape-check an address strkey without verifying its checksum.
 
-    Matches the engine's two accepted Strkey variants. A secret seed (S...)
-    is rejected explicitly, exactly as parse_address does, and is never
-    echoed back in the message.
+    Matches the engine's G.../C.../M.../W... address variants. A secret
+    seed (S...) is rejected explicitly, exactly as parse_address does, and is
+    never echoed back in the message.
     """
     if value.startswith("S"):
         return (
-            "must not be a secret seed; expected a G... account or C... contract "
-            "address (value not shown)"
+            "must not be a secret seed; expected a G... account, C... contract, "
+            "M... muxed account, or W... muxed contract address (value not shown)"
         )
     if _STRKEY_RE.fullmatch(value) is None:
-        return f"must be a 56-character G... account or C... contract strkey, got {value!r}"
+        return (
+            "must be a 56-character G.../C... or 69-character M.../W... "
+            f"address strkey, got {value!r}"
+        )
     return None
 
 

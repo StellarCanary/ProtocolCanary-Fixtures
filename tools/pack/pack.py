@@ -479,6 +479,16 @@ _PROTOCOL30_RPC = {
         "getVersionInfo",
         [{"kind": "field-equals", "field": "protocolVersion", "value": 30}],
     ),
+    "get-latest-ledger": (
+        "getLatestLedger",
+        [
+            {"kind": "field-exists", "field": "sequence"},
+            {"kind": "field-type", "field": "sequence", "expected_type": "number"},
+            {"kind": "field-equals", "field": "protocolVersion", "value": 30},
+            {"kind": "field-type", "field": "id", "expected_type": "string"},
+            {"kind": "field-absent", "field": "friendbotUrl"},
+        ],
+    ),
     "get-health": (
         "getHealth",
         [{"kind": "field-equals", "field": "status", "value": "healthy"}]

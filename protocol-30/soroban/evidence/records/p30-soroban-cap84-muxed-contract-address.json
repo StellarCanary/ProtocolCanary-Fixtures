@@ -1,0 +1,19 @@
+{
+  "verificationVersion": 1,
+  "fixtureId": "p30-soroban-cap84-muxed-contract-address",
+  "fixtureSha256": "465fe8b8c57264efdc405c004c65ef666da17bedeaaa72aabe984c2e3e82e40d",
+  "method": "live-simulation",
+  "checkedAt": "2026-12-23T13:29:29Z",
+  "verifier": {
+    "name": "protocolcanary-fixtures-read-only-soroban-simulation",
+    "version": "manual-standard-library-xdr"
+  },
+  "outcome": "matched",
+  "network": {
+    "name": "testnet",
+    "passphrase": "Test SDF Network ; September 2015",
+    "observedProtocol": 30
+  },
+  "endpointHost": "soroban-testnet.stellar.org",
+  "evidenceRef": "protocol-30/evidence/live/testnet/soroban/captures/p30-soroban-cap84-muxed-contract-address.json"
+}
