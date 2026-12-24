@@ -219,7 +219,10 @@ python3 tools/evidence/capture_live.py protocol-28 \
 ```
 
 `--local-endpoint` is refused unless the address is a loopback one, so the
-escape hatch can never be pointed at a remote host. The mock can also
+escape hatch can never be pointed at a remote host. It must also be one
+plain URL: credentials (`user:pass@`), a query string and a fragment are
+refused, so no secret and no part that is not the loopback host can be
+smuggled into the endpoint the job calls. The mock can also
 misbehave on purpose (`--fail-method`, `--hang-method`,
 `--malformed-method`, `--rpc-error-method`, `--no-result-method`,
 `--wrong-id-method`), which is how the tests cover the failure paths.

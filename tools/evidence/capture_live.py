@@ -268,10 +268,30 @@ def resolve_endpoint(endpoint: str | None, local_endpoint: str | None) -> Endpoi
     Either one of the approved endpoints, or -- for the tests and for a dry
     run on a fork -- a loopback mock. A local endpoint is refused unless it
     is a loopback address, so the escape hatch cannot be pointed at a remote
-    host.
+    host. It must also be one plain URL: credentials (``user:pass@``), a
+    query string and a fragment are refused (#814), because a captured
+    endpoint URL must never carry a secret, and a query or fragment would
+    not be part of the host the mock answers on.
     """
     if local_endpoint:
         parts = urlsplit(local_endpoint)
+        if parts.username is not None or parts.password is not None:
+            raise CaptureError(
+                "a local endpoint must not carry credentials (userinfo like "
+                f"user:pass@), got {local_endpoint!r}"
+            )
+        # A '?' or a '#' anywhere ends the URL the mock is reached at, so
+        # both are refused; whichever comes first names the refusal.
+        query_at = local_endpoint.find("?")
+        fragment_at = local_endpoint.find("#")
+        if query_at != -1 and (fragment_at == -1 or query_at < fragment_at):
+            raise CaptureError(
+                f"a local endpoint must not carry a query string, got {local_endpoint!r}"
+            )
+        if fragment_at != -1:
+            raise CaptureError(
+                f"a local endpoint must not carry a fragment, got {local_endpoint!r}"
+            )
         host = parts.hostname or ""
         if parts.scheme != "http":
             raise CaptureError(
@@ -395,6 +415,32 @@ def capture_name(method: str, fixture_id: str) -> str:
     return f"{name}.{fixture_id}" if method in PAGED_METHODS else name
 
 
+def bound_read_timeout(response: object, remaining: float) -> None:
+    """Bound one blocking read of *response* to *remaining* seconds.
+
+    CPython's http.client exposes the socket underneath an answer as
+    ``response.fp.raw._sock``, and every link of that chain is private: a
+    response may have no ``fp``, a ``fp`` with no ``raw``, a ``raw`` with no
+    ``_sock``, or a socket whose ``settimeout`` is missing or not callable
+    (a mock, a file-like answer, an already released connection). Each link
+    is therefore read with ``getattr``, and when the chain does not end in a
+    callable ``settimeout`` the call is skipped: the read then keeps the
+    timeout the request was opened with instead of an ``AttributeError``
+    escaping the capture. The timeout/error behaviour of the read itself is
+    unchanged: the deadline check around this call still turns an overrun
+    into the usual timeout failure.
+    """
+    fp = getattr(response, "fp", None)
+    raw = getattr(fp, "raw", None)
+    sock = getattr(raw, "_sock", None)
+    if sock is None:
+        return
+    settimeout = getattr(sock, "settimeout", None)
+    if not callable(settimeout):
+        return
+    settimeout(remaining)
+
+
 def capture_method(
     url: str, method: str, request_id: int, timeout: float, params: dict | None = None
 ) -> dict:
@@ -436,9 +482,11 @@ def capture_method(
                 remaining = deadline - time.monotonic()
                 if remaining <= 0:
                     raise TimeoutError
-                # Bound each blocking socket read by the remaining overall time.
-                if hasattr(response, "fp") and response.fp is not None:
-                    response.fp.raw._sock.settimeout(remaining)
+                # Bound each blocking socket read by the remaining overall
+                # time. The socket is reached through a private attribute
+                # chain, so a response that does not carry it is read with
+                # the request's own timeout instead of raising (#814).
+                bound_read_timeout(response, remaining)
                 chunk = response.read(min(64 * 1024, MAX_RESPONSE_BYTES + 1 - size))
                 if not chunk:
                     break
