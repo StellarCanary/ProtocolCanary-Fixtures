@@ -228,6 +228,54 @@ class ScValV28SchemaFixtureTests(unittest.TestCase):
                     hashlib.sha256(path.read_bytes()).hexdigest(),
                 )
 
+    def test_invalid_utf8_payloads_are_rejected_in_string_and_executable_tag(self) -> None:
+        # Issue #725. 0xC3 0x28 is a lead byte followed by a non-continuation byte.
+        # The framing is valid, so only the text encoding is wrong. The official
+        # stellar-xdr 28.0.0 crate stores SCString as raw bytes and accepts these
+        # bytes; the rejection is this pack's own rule, enforced by scval_xdr.
+        for fixture_id, discriminant, arm in (
+            ("p28-xdr-scval-string-invalid-utf8", 14, "SCV_STRING"),
+            ("p28-xdr-scval-executable-tag-invalid-utf8", 22, "SCV_EXECUTABLE_TAG"),
+        ):
+            with self.subTest(fixture_id=fixture_id):
+                path = PACK / "xdr" / "scval" / f"{fixture_id}.toml"
+                data = tomllib.loads(path.read_text(encoding="utf-8"))
+                self.assertEqual(data["id"], fixture_id)
+                self.assertEqual(data["kind"], "decode-failure")
+                raw = base64.b64decode(data["value_base64"], validate=True)
+                self.assertEqual(
+                    raw, discriminant.to_bytes(4, "big") + bytes.fromhex("00000002c3280000")
+                )
+                with self.assertRaisesRegex(
+                    scval_xdr.XdrDecodeError, f"{arm} payload is not valid UTF-8"
+                ):
+                    scval_xdr.decode(raw)
+                # Same framing with a valid payload decodes: UTF-8 is the only defect.
+                valid = raw[:8] + b"()\x00\x00"
+                self.assertIsInstance(scval_xdr.decode(valid)[1], str)
+                record = json.loads(
+                    (PACK / "evidence" / "records" / f"{fixture_id}.json").read_text(
+                        encoding="utf-8"
+                    )
+                )
+                self.assertEqual(
+                    record["fixtureSha256"], hashlib.sha256(path.read_bytes()).hexdigest()
+                )
+
+    def test_invalid_utf8_boundary_cases_are_rejected(self) -> None:
+        for payload in (b"\x80", b"\xc0\xaf", b"\xed\xa0\x80", b"\xff\xfe"):
+            for discriminant in (14, 22):
+                with self.subTest(payload=payload, discriminant=discriminant):
+                    pad = b"\x00" * (-len(payload) % 4)
+                    raw = (
+                        discriminant.to_bytes(4, "big")
+                        + len(payload).to_bytes(4, "big")
+                        + payload
+                        + pad
+                    )
+                    with self.assertRaises(scval_xdr.XdrDecodeError):
+                        scval_xdr.decode(raw)
+
 
 if __name__ == "__main__":
     unittest.main()

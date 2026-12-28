@@ -1,0 +1,13 @@
+{
+  "verificationVersion": 1,
+  "fixtureId": "p28-xdr-scval-string-invalid-utf8",
+  "fixtureSha256": "5da8cb2a2d063b1770dca7396b832dae82a0bfa1fedc0d402253144d04c4a994",
+  "method": "structural",
+  "checkedAt": "2026-12-22T08:51:51Z",
+  "verifier": {
+    "name": "protocolcanary-fixtures-validate",
+    "version": "4e9d7c79efa040337b93ce16ac6e0cdabf42fb8d"
+  },
+  "outcome": "matched",
+  "evidenceRef": null
+}

@@ -559,9 +559,9 @@ class BaselineHashTest(unittest.TestCase):
     # them too (the archive-baseline workflow enforces the tar-stream digest
     # across the whole matrix).
     BASELINE = {
-        "tar-stream": "1561897579f1d5cd1a013ed400cd3c12c86c796de918b8b28dad132102dd8e8e",
-        "registry-v1.json": "33e768d0d88cb61744bd0977bd2ef969b5f7fc2e2e7a532059867c366c4d28fc",
-        "pack-digest": "sha256:1d27982bea569803fbdcc0a8976692f7afb360f8e86153c8f966d8344913add0",
+        "tar-stream": "c0707862f74110689339df8e131078881bd24db30aa28f4dfcbc90651c1f8f3f",
+        "registry-v1.json": "0bcb8c12a26f8a7ff58995dd17a837043b753c109c8a2bc5b796662b41c25dae",
+        "pack-digest": "sha256:ef904b4e150c80c448240a93e995d189dabdcac84c31b2877caf4ce28635936e",
     }
 
     def setUp(self) -> None:

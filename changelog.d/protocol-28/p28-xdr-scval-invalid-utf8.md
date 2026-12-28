@@ -1,0 +1,1 @@
+- Add Protocol 28 `ScVal` `decode-failure` fixtures for invalid UTF-8 in `SCV_STRING` and `SCV_EXECUTABLE_TAG` (payload `0xC3 0x28` with otherwise valid framing). The rejection is the pack codec's rule: the official `stellar-xdr` 28.0.0 crate accepts these bytes, and the fixture headers say so ([#725](https://github.com/StellarCanary/ProtocolCanary-Fixtures/issues/725)).
