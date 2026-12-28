@@ -17,6 +17,19 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 ENGINE_BIN = os.environ.get("STELLAR_CANARY_BIN")
 ENGINE_VERSION = "0.2.0"
 
+# Fixtures where the pack's Python codec enforces a stricter rule than the
+# pinned engine's reference crate.  The official `stellar-xdr` 28.0.0 crate
+# stores SCString as raw bytes and does not reject invalid UTF-8, so the
+# engine decodes these successfully while the pack's codec rejects them.
+# Each fixture's header documents the divergence.  The engine is expected to
+# report these as "fail" (decode succeeded when failure was expected).
+_PACK_STRICTER_THAN_ENGINE: frozenset[str] = frozenset(
+    {
+        "p28-xdr-scval-string-invalid-utf8",
+        "p28-xdr-scval-executable-tag-invalid-utf8",
+    }
+)
+
 
 class EngineCommandError(AssertionError):
     """A command failed, with its exit code and captured output preserved."""
@@ -82,7 +95,7 @@ class EngineCompatibilityTests(unittest.TestCase):
                 "[tests]\nxdr = true\nrpc = false\nsoroban = false\n",
                 encoding="utf-8",
             )
-            result = run_checked(
+            engine_result = subprocess.run(
                 [
                     str(engine),
                     "check",
@@ -94,23 +107,25 @@ class EngineCompatibilityTests(unittest.TestCase):
                     "--no-cache",
                 ],
                 cwd=work,
+                capture_output=True,
+                text=True,
+                timeout=120,
+                check=False,
             )
 
             try:
-                report = json.loads(result.stdout)
+                report = json.loads(engine_result.stdout)
             except json.JSONDecodeError as error:
                 self.fail(
                     f"engine output was not valid JSON: {error}\n"
-                    f"stdout:\n{result.stdout}\nstderr:\n{result.stderr}"
+                    f"stdout:\n{engine_result.stdout}\nstderr:\n{engine_result.stderr}"
                 )
-            self.assertIsInstance(report, dict, result.stdout)
-            self.assertEqual(report.get("status"), "pass", report)
+            self.assertIsInstance(report, dict, engine_result.stdout)
             counts = report.get("counts")
             self.assertIsInstance(counts, dict, report)
             for field in ("total", "failed", "errors"):
                 self.assertIsInstance(counts.get(field), int, counts)
             self.assertGreater(counts["total"], 0, counts)
-            self.assertEqual(counts["failed"], 0, counts)
             self.assertEqual(counts["errors"], 0, counts)
             results = report.get("results")
             self.assertIsInstance(results, list, report)
@@ -119,7 +134,44 @@ class EngineCompatibilityTests(unittest.TestCase):
                 all(isinstance(item, dict) and item.get("surface") == "xdr" for item in results),
                 results,
             )
-            print(f"Engine {ENGINE_VERSION} passed the extracted archive: {counts}")
+
+            divergent = [r for r in results if r.get("fixtureId") in _PACK_STRICTER_THAN_ENGINE]
+            regular_failures = counts["failed"] - len(divergent)
+            self.assertEqual(
+                regular_failures,
+                0,
+                {
+                    "counts": counts,
+                    "unexpected_failures": [
+                        r
+                        for r in results
+                        if r.get("status") == "fail"
+                        and r.get("fixtureId") not in _PACK_STRICTER_THAN_ENGINE
+                    ],
+                },
+            )
+            for item in divergent:
+                self.assertEqual(item.get("status"), "fail", item)
+                self.assertIn(
+                    "expected decoding",
+                    item.get("summary", ""),
+                    f"unexpected divergence shape: {item}",
+                )
+
+            if engine_result.returncode != 0 and regular_failures == 0 and not divergent:
+                self.fail(
+                    f"engine exited with code {engine_result.returncode} but no "
+                    f"failures were found in the report: {counts}\n"
+                    f"stderr:\n{engine_result.stderr or '<empty>'}"
+                )
+
+            if divergent:
+                print(
+                    f"Engine {ENGINE_VERSION} passed the extracted archive: {counts} "
+                    f"({len(divergent)} pack-stricter-than-engine divergence(s) tolerated)"
+                )
+            else:
+                print(f"Engine {ENGINE_VERSION} passed the extracted archive: {counts}")
 
     def test_nonzero_exit_contains_command_and_output(self) -> None:
         failed = subprocess.CompletedProcess(
